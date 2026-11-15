@@ -2104,5 +2104,14 @@ export const EN = {
 "Con": "With",
 "Valori al punto massimo, media delle ripetizioni.": "Values at the peak, mean of the repetitions.",
 "▲ differenza oltre la soglia, ▲▲ oltre il doppio.": "▲ difference above the threshold, ▲▲ above double.",
-"Carico diverso: # kg e # kg.": "Different load: # kg and # kg."
+"Carico diverso: # kg e # kg.": "Different load: # kg and # kg.",
+"Telefono": "Phone",
+"Vedi e comanda il telefono dal PC": "See and control the phone from the PC",
+"Apro lo schermo del telefono in una finestra a parte. Se il telefono non è collegato, lì trovi cosa fare.": "Opening the phone screen in a separate window. If the phone is not connected, it shows what to do.",
+"Lo schermo del telefono si apre solo dal programma per PC aggiornato: chiudi la finestra nera e riavvia “Avvia Movement Lab.bat”.": "The phone screen opens only from the updated PC program: close the black window and restart “Avvia Movement Lab.bat”.",
+"Schermo del telefono": "Phone screen",
+"Dal programma per PC il pulsante": "In the PC program the",
+"in alto apre lo schermo del telefono Android in una finestra: lo vedi e lo comandi con mouse e tastiera, per esempio l’app dei sensori di salto e del Force Block. Lo schermo del telefono resta spento.": "button at the top opens the Android phone screen in a window: you see it and control it with mouse and keyboard, for example the app of the jump sensors and the Force Block. The phone screen stays off.",
+"La prima volta il programma scarica scrcpy, gratuito. Sul telefono attiva le Opzioni sviluppatore (tocca # volte “Numero build”) e il “Debug USB”, poi collegalo con il cavo e tocca “Consenti”.": "The first time the program downloads scrcpy, which is free. On the phone enable Developer options (tap “Build number” # times) and “USB debugging”, then connect it with the cable and tap “Allow”.",
+"Dopo il primo collegamento con il cavo funziona anche via Wi-Fi, sulla stessa rete, finché il telefono non si riavvia. Con il telefono al PC: Alt+F schermo intero, Alt+O spegne lo schermo del telefono, Alt+Maiusc+O lo riaccende.": "After the first connection with the cable it also works over Wi-Fi, on the same network, until the phone restarts. With the phone on the PC: Alt+F full screen, Alt+O turns the phone screen off, Alt+Shift+O turns it back on."
 };
