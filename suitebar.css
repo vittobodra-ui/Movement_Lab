@@ -137,6 +137,3 @@
 .labbar .lablang button { background: transparent; color: #dfe9f1; border: 0; border-radius: 0; min-height: 0; padding: .15rem .5rem; font: 600 .8rem/1.2 inherit; letter-spacing: .04em; cursor: pointer; }
 .labbar .lablang button[aria-pressed="true"] { background: #dfe9f1; color: #0d1b2b; }
 
-.labbar .labphone { background: transparent; color: #dfe9f1; border: 1px solid #a7b8c7; border-radius: 6px; min-height: 0; padding: .15rem .6rem; font: 600 .8rem/1.2 inherit; cursor: pointer; }
-.labbar .labphone:hover { background: #dfe9f1; color: #0d1b2b; }
-.labtoast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, 92vw); background: #0d1b2b; color: #fff; padding: .8rem 1rem; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.35); z-index: 1000; font-size: .95rem; }

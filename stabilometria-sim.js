@@ -24,6 +24,7 @@ export class SimBoard extends BoardBase {
       case 'liftL': return { x: S.xR, y: stand.y };
       case 'toes': return { x: stand.x, y: S.yFore };
       case 'heels': return { x: stand.x, y: S.yHeel };
+      case 'follow': return this.follow ?? stand;
       default: return stand;
     }
   }

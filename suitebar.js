@@ -14,8 +14,6 @@ export const isPhone = !!navigator.userAgentData?.mobile || /Android|iPhone|iPad
 export const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
 // Online (GitHub Pages) l'app funziona anche senza rete e si può installare. Dal programma per PC non serve.
 export const isWeb = location.protocol === 'https:' || !!window.__forceSW;
-// Programma per PC: servito dal piccolo server locale, che sa aprire lo schermo del telefono.
-const isLocalPC = location.protocol === 'http:' && location.hostname === 'localhost' && !isPhone;
 if (isPhone) { document.documentElement.classList.add('is-phone'); if (document.body.dataset.platform) document.body.dataset.platform = 'mobile'; }
 if (isWeb && 'serviceWorker' in navigator) {
   // Una versione nuova prende il controllo: si ricarica una volta, così pagina e moduli sono tutti nuovi.
@@ -35,7 +33,7 @@ function buildBar() {
   bar.className = 'labbar no-print';
   bar.innerHTML = `<a class="labname" href="${base}#home">Movement Lab</a>
     <nav aria-label="Programmi">${link('corsa.html', 'Corsa', 'corsa')}${link('movimento.html', 'Analisi movimento', 'movimento')}${link('stabilometria.html', 'Stabilometria', 'stabilometria')}${link('bici.html', 'Bici', 'bici')}${link('#clienti', 'Clienti', 'clienti')}${link('#aiuto', 'Aiuto', 'aiuto')}</nav>
-    ${isLocalPC ? '<button type="button" class="labphone" id="labPhone" title="Vedi e comanda il telefono dal PC">Telefono</button>' : ''}<span class="labclient" id="labClient"></span><button type="button" class="labinstall" id="labInstall" hidden>Installa l’app</button>
+    <span class="labclient" id="labClient"></span><button type="button" class="labinstall" id="labInstall" hidden>Installa l’app</button>
     <span class="lablang" role="group" aria-label="Lingua / Language" data-no-tr><button type="button" data-lang="it" aria-pressed="${LANG === 'it'}" title="Italiano">IT</button><button type="button" data-lang="en" aria-pressed="${LANG === 'en'}" title="English">EN</button></span>`;
   document.body.prepend(bar);
   bar.querySelectorAll('.lablang button').forEach((b) => { b.onclick = () => { if (b.dataset.lang !== LANG && !busyFn?.()) setLang(b.dataset.lang); }; });
@@ -46,21 +44,7 @@ function buildBar() {
     addEventListener('appinstalled', () => { btn.hidden = true; });
     btn.onclick = async () => { await ev?.prompt(); ev = null; btn.hidden = true; };
   }
-  bar.querySelector('#labPhone')?.addEventListener('click', openPhone);
   renderClient();
-}
-// Schermo del telefono (scrcpy): lo apre il programma per PC, in una finestra a parte.
-async function openPhone(e) {
-  const btn = e.currentTarget; btn.disabled = true;
-  let ok = false;
-  try { ok = (await (await fetch(`${location.origin}/__telefono`, { method: 'POST' })).json()).ok; } catch { /* server vecchio */ }
-  toast(ok ? 'Apro lo schermo del telefono in una finestra a parte. Se il telefono non è collegato, lì trovi cosa fare.'
-    : 'Lo schermo del telefono si apre solo dal programma per PC aggiornato: chiudi la finestra nera e riavvia “Avvia Movement Lab.bat”.');
-  setTimeout(() => { btn.disabled = false; }, 4000);
-}
-function toast(text) {
-  const t = document.createElement('div'); t.className = 'labtoast no-print'; t.setAttribute('role', 'status'); t.textContent = text;
-  document.body.append(t); setTimeout(() => t.remove(), 7000);
 }
 function renderClient() {
   const box = document.getElementById('labClient'); if (!box) return;

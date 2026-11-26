@@ -6,6 +6,7 @@ const DEF = {
   stabilometria: { db: 'analisi-stabilometrica', stores: { exams: 'id' }, main: 'exams' },
   bici: { db: 'analisi-bici', stores: { sessions: 'id' }, main: 'sessions' },
   lab: { db: 'laboratorio-movimento', stores: { clients: 'key' }, main: 'clients' },
+  allena: { db: 'allenamento-equilibrio', stores: { sessions: 'id' }, main: 'sessions' },
 };
 export const MODULES = ['corsa', 'movimento', 'stabilometria', 'bici'];
 export const MODULE_NAMES = { corsa: 'Corsa', movimento: 'Analisi movimento', stabilometria: 'Stabilometria', bici: 'Bici' };
@@ -95,7 +96,7 @@ export async function deleteClient(name) {
 /* ---------- copia di sicurezza ---------- */
 export const BACKUP_FORMAT = 'laboratorio-movimento';
 export async function exportAll() {
-  return { format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(), clients: await readAll('lab').catch(() => []), corsa: await readAll('corsa').catch(() => []), movimento: await readAll('movimento').catch(() => []), stabilometria: await readAll('stabilometria').catch(() => []), bici: await readAll('bici').catch(() => []) };
+  return { format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(), clients: await readAll('lab').catch(() => []), corsa: await readAll('corsa').catch(() => []), movimento: await readAll('movimento').catch(() => []), stabilometria: await readAll('stabilometria').catch(() => []), bici: await readAll('bici').catch(() => []), allena: await readAll('allena').catch(() => []) };
 }
 const validFor = {
   bici: (d) => d && d.id != null && d.kind === 'bici' && d.views && typeof d.views === 'object',
@@ -114,12 +115,15 @@ export async function importAny(data) {
     clients = (data.clients ?? []).filter((c) => c?.key && c?.name);
   } else throw new Error('Formato non riconosciuto');
   const total = MODULES.reduce((n, m) => n + buckets[m].length, 0);
-  if (!total && !clients.length) throw new Error('Il file non contiene analisi');
+  if (!total && !clients.length && !(data?.allena?.length)) throw new Error('Il file non contiene analisi');
   for (const mod of MODULES) {
     if (!buckets[mod].length) continue;
     for (const d of buckets[mod]) if (d.draft) d.draft = false;
     await putMany(mod, buckets[mod]);
   }
   if (clients.length) await tx('lab', 'clients', 'readwrite', (o) => { for (const c of clients) o.put(c); });
+  // Allenamenti dell'equilibrio: si ripristinano insieme al resto.
+  const allena = data?.format === BACKUP_FORMAT ? (data.allena ?? []).filter((d) => d && d.id != null && d.game) : [];
+  if (allena.length) await putMany('allena', allena);
   return { corsa: buckets.corsa.length, movimento: buckets.movimento.length, stabilometria: buckets.stabilometria.length, bici: buckets.bici.length, clients: clients.length };
 }

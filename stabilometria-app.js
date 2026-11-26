@@ -5,6 +5,7 @@ import { liveFigure } from './stabilometria-figure.js';
 import { renderReport, renderArchive, it, esc } from './stabilometria-report.js';
 import { saveExam, allExams } from './stabilometria-store.js';
 import { thresholds, level, mark, loadPair, stabiloFlags, flagLine } from './asym.js';
+import { initTraining } from './stabilometria-allena.js';
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -27,7 +28,7 @@ function bindBoard(b) {
   b.on('log', logLine);
   b.on('sample', onSample);
   b.on('battery', (bars) => updatePill());
-  b.on('connect', () => { updatePill(); refreshButtons(); $('boardInfo').textContent = b.simulated ? 'Pedana simulata: i dati vengono da un cliente virtuale.' : 'Pedana collegata. A pedana vuota, premi “Azzera a vuoto”.'; });
+  b.on('connect', () => { if (!$('allena').hidden) training.show(); updatePill(); refreshButtons(); $('boardInfo').textContent = b.simulated ? 'Pedana simulata: i dati vengono da un cliente virtuale.' : 'Pedana collegata. A pedana vuota, premi “Azzera a vuoto”.'; });
   b.on('disconnect', () => { pill('Pedana scollegata', 'err'); $('boardInfo').textContent = 'La pedana si è scollegata. Riaccendila con il tasto frontale e premi “Collega la pedana”.'; if (capture) abortTest('La pedana si è scollegata: la prova non è stata salvata.'); refreshButtons(); });
 }
 function updatePill() {
@@ -265,7 +266,7 @@ $('reportBtn').onclick = async () => { syncClient(); exam.draft = false; await s
 $('newBtn').onclick = async () => { if (exam) { exam.draft = false; await saveExam(exam).catch(() => {}); } exam = null; guided = null; window.LAB.fillFromClient(); $('placeInfo').textContent = 'Da misure inserite: piedi centrati sulla pedana. Per una stima migliore, usa “Trova i piedi”.'; drawPlate(); renderDone(); refreshButtons(); };
 
 /* ---------- navigazione ---------- */
-const PAGES = ['esame', 'report', 'archivio', 'guida'];
+const PAGES = ['esame', 'allena', 'report', 'archivio', 'guida'];
 async function route() {
   const [page, a, b] = (location.hash.slice(1) || 'esame').split('/');
   const show = PAGES.includes(page) ? page : 'esame';
@@ -273,8 +274,19 @@ async function route() {
   document.querySelectorAll('[data-nav]').forEach((x) => { if (x.dataset.nav === show) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   if (show === 'report') await renderReport($('report'), Number(a), b);
   if (show === 'archivio') await renderArchive($('archivio'));
+  if (show === 'allena') training.show();
   scrollTo(0, 0);
 }
+// Allenamento: gli esercizi usano la stessa pedana e lo stesso centro di pressione dell'esame.
+const training = initTraining({
+  cop: () => smooth,
+  placement: () => currentPlacement(),
+  connected: () => !!board?.connected,
+  simulated: () => !!board?.simulated,
+  follow: (p) => { if (!board?.simulated) return; if (p) { board.follow = p; board.phase = 'follow'; } else { board.phase = 'stand'; board.follow = null; } },
+  beep, say,
+  clientName: () => (window.LAB?.client?.().name ?? $('c_name').value ?? '').trim(),
+});
 addEventListener('hashchange', route);
 (async () => {
   if (!HID) {
