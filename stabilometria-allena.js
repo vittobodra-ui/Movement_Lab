@@ -31,11 +31,16 @@ const deleteSession = (id) => tx('readwrite', (o) => o.delete(id));
 
 /* ---------- esercizi ---------- */
 const GAMES = [
-  { id: 'bersagli', name: 'Palloncini', what: 'Raggiungi il palloncino e tienilo finché scoppia, prima che voli via. Combo e palloncini d’oro. Allena i limiti di stabilità in 8 direzioni.', unit: 'punti', short: 'punti' },
-  { id: 'inseguimento', name: 'Lucciola', what: 'Insegui la lucciola che vola: standole vicino raccogli le scintille, più a lungo resti in scia più punti fai. Allena il controllo fine del peso.', unit: 'punti', short: 'punti' },
-  { id: 'trasferimento', name: 'Canoa', what: 'Guida la canoa nel fiume che curva spostando il carico tra piede sinistro e destro, e raccogli le boe.', unit: 'punti', short: 'punti' },
-  { id: 'prescritto', name: 'Livella', what: 'Tieni la bolla nella zona del carico prescritto sul piede sinistro: il serbatoio si riempie e guadagni stelle. Utile dopo un intervento.', unit: '% nella fascia', short: '%' },
-  { id: 'fermo', name: 'Torre', what: 'Resta fermo nel cerchio e la torre cresce di un piano; se esci cade il piano in cima. Anche su un piede, su cuscino o a occhi chiusi.', unit: 'piani', short: 'piani' },
+  { id: 'bersagli', name: 'Bersagli', what: 'Sposta il peso verso il bersaglio e restaci un attimo, poi torna al centro. Allena i limiti di stabilità in 8 direzioni.', unit: 'punti', short: 'punti' },
+  { id: 'inseguimento', name: 'Inseguimento', what: 'Tieni il punto dentro il cerchio che si muove. Allena il controllo fine e continuo del peso.', unit: '% nel cerchio', short: '%' },
+  { id: 'trasferimento', name: 'Trasferimento del carico', what: 'Segui la fascia che si sposta tra piede sinistro e destro. Allena il passaggio del peso da una gamba all’altra.', unit: '% nella fascia', short: '%' },
+  { id: 'prescritto', name: 'Carico prescritto', what: 'Mantieni la percentuale di carico indicata sul piede sinistro. Utile dopo un intervento o un infortunio.', unit: '% nella fascia', short: '%' },
+  { id: 'fermo', name: 'Stabilità al centro', what: 'Resta dentro il cerchio centrale il più fermo possibile. Si può fare anche su un piede, su cuscino o a occhi chiusi.', unit: '% nel cerchio', short: '%' },
+  { id: 'palloncini', name: 'Palloncini', what: 'Raggiungi il palloncino e tienilo finché scoppia, prima che voli via. Combo e palloncini d’oro. Allena i limiti di stabilità in 8 direzioni.', unit: 'punti', short: 'punti' },
+  { id: 'lucciola', name: 'Lucciola', what: 'Insegui la lucciola che vola: standole vicino raccogli le scintille, più a lungo resti in scia più punti fai. Allena il controllo fine del peso.', unit: 'punti', short: 'punti' },
+  { id: 'canoa', name: 'Canoa', what: 'Guida la canoa nel fiume che curva spostando il carico tra piede sinistro e destro, e raccogli le boe.', unit: 'punti', short: 'punti' },
+  { id: 'livella', name: 'Livella', what: 'Tieni la bolla nella zona del carico prescritto sul piede sinistro: il serbatoio si riempie e guadagni stelle. Utile dopo un intervento.', unit: '% nella fascia', short: '%' },
+  { id: 'torre', name: 'Torre', what: 'Resta fermo nel cerchio e la torre cresce di un piano; se esci cade il piano in cima. Anche su un piede, su cuscino o a occhi chiusi.', unit: 'piani', short: 'piani' },
   { id: 'slalom', name: 'Slalom', what: 'Spostando il peso a destra e sinistra passa tra le porte che scendono. Allena reattività e coordinazione.', unit: 'porte', short: 'porte' },
   { id: 'reazione', name: 'Reazione', what: 'Al segnale sposta il peso il più in fretta possibile verso la freccia. Dal livello 3 col segnale rosso FERMO non bisogna muoversi. Misura il tempo di reazione.', unit: 'ms', short: 'ms', lower: true },
 ];
@@ -92,7 +97,7 @@ export function initTraining(api) {
     if (run) return;
     game = GAMES.find((g) => g.id === b.dataset.g);
     root.querySelectorAll('.tr-card').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    $('trPresBox').hidden = game.id !== 'prescritto';
+    $('trPresBox').hidden = !['prescritto', 'livella'].includes(game.id);
     resultShown = false; idle();
   };
   $('trAmp').oninput = (e) => { $('trAmpOut').textContent = `${e.target.value}%`; };
@@ -246,7 +251,7 @@ export function initTraining(api) {
   }
   async function finish(res) {
     const sess = { id: Date.now(), createdAt: Date.now(), client: who(), game: game.id, gameName: game.name, level: run.level, durationS: run.dur, amplitude: Number($('trAmp').value), score: res.score, unit: game.unit, details: res.details ?? {}, simulated: api.simulated() };
-    if (game.id === 'prescritto') sess.details.target = Number($('trPres').value);
+    if (['prescritto', 'livella'].includes(game.id)) sess.details.target = Number($('trPres').value);
     run = null; $('trStop').hidden = true;
     const prev = (await allSessions().catch(() => [])).filter((s) => s.game === sess.game && s.level === sess.level && normName(s.client) === normName(sess.client));
     const pick = game.lower ? Math.min : Math.max, valid = prev.filter((s) => !game.lower || s.score > 0);
@@ -293,8 +298,120 @@ export function initTraining(api) {
   const follow = (u, v) => { if (api.simulated()) api.follow(toMm(u, v)); };
   const DIR8 = ['destra', 'avanti destra', 'avanti', 'avanti sinistra', 'sinistra', 'dietro sinistra', 'dietro', 'dietro destra'];
   const PLAY = {
-    // Palloncini nelle 8 direzioni: raggiungerli e tenerli finché scoppiano; se si aspetta troppo volano via.
+    // 8 direzioni a turno, sempre con ritorno al centro: tempo per raggiungere e stabilità sul bersaglio.
     bersagli(level) {
+      const dist = [0.45, 0.55, 0.65, 0.8, 0.95][level - 1], rad = [0.22, 0.19, 0.16, 0.14, 0.12][level - 1], dwell = 0.8;
+      const order = []; for (let k = 0; k < 2; k++) order.push(...[0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5));
+      const NAMES = ['destra', 'avanti destra', 'avanti', 'avanti sinistra', 'sinistra', 'dietro sinistra', 'dietro', 'dietro destra'];
+      let i = 0, toCenter = false, hold = 0, tStart = 0, score = 0, hits = 0, miss = 0; const times = {};
+      const target = () => (toCenter ? { u: 0, v: 0, r: 0.14 } : { u: dist * Math.cos(order[i] * Math.PI / 4), v: dist * Math.sin(order[i] * Math.PI / 4), r: rad });
+      return {
+        step(t, dt, g) {
+          if (i >= order.length) return true;
+          const T = target(); if (!tStart) tStart = t;
+          follow(T.u, T.v);
+          const inside = g && Math.hypot(g.u - T.u, g.v - T.v) < T.r;
+          hold = inside ? hold + dt : Math.max(0, hold - dt * 2);
+          if (hold >= (toCenter ? 0.4 : dwell)) {
+            if (!toCenter) { const rt = t - tStart - dwell; (times[order[i]] ??= []).push(rt); score += Math.round(Math.max(20, 100 - rt * 12)); hits++; api.beep(880, 110); i++; }
+            else api.beep(520, 60);
+            toCenter = !toCenter; hold = 0; tStart = t;
+          } else if (!toCenter && t - tStart > 8) { miss++; i++; toCenter = true; hold = 0; tStart = t; api.beep(220, 160); }
+          bg();
+          if (!toCenter) ring(0, 0, 0.14, COL.dim, 0, 3);
+          ring(T.u, T.v, T.r, toCenter ? COL.dim : COL.orange, clamp(hold / (toCenter ? 0.4 : dwell)), toCenter ? 4 : 8);
+          cursor(g, inside ? COL.green : COL.ink);
+          hud(`${score} punti`, `${Math.min(i + 1, order.length)}/${order.length}`, toCenter ? 'Torna al centro' : `Verso ${NAMES[order[i]]}: tieni il punto nel bersaglio`);
+          return false;
+        },
+        result() {
+          const avg = {}; for (const [k, v] of Object.entries(times)) avg[NAMES[k]] = v.reduce((a, b) => a + b, 0) / v.length;
+          const ent = Object.entries(avg).sort((a, b) => b[1] - a[1]);
+          return { score, details: { hits, miss, reachTime: avg }, lines: [`Bersagli presi ${hits} su ${order.length}`, ent.length ? `Direzione più lenta: ${ent[0][0]} (${it(ent[0][1], 1)} s)` : ''] };
+        },
+      };
+    },
+    // Cerchio che percorre un otto: si conta il tempo con il punto dentro.
+    inseguimento(level) {
+      const A = [0.4, 0.5, 0.6, 0.7, 0.8][level - 1], T = [16, 13, 11, 9, 7.5][level - 1], rad = [0.26, 0.22, 0.19, 0.16, 0.13][level - 1];
+      let inT = 0, tot = 0;
+      return {
+        step(t, dt, g, p, dur) {
+          const w = (2 * Math.PI) / T, u = A * Math.sin(w * t), v = A * 0.75 * Math.sin(2 * w * t);
+          follow(A * Math.sin(w * (t + 0.35)), A * 0.75 * Math.sin(2 * w * (t + 0.35)));
+          const inside = g && Math.hypot(g.u - u, g.v - v) < rad;
+          tot += dt; if (inside) inT += dt;
+          bg();
+          c.strokeStyle = 'rgba(57,135,229,0.25)'; c.lineWidth = 3; c.beginPath();
+          for (let k = 0; k <= 120; k++) { const s = (k / 120) * T; const x = sx(A * Math.sin(w * s)), y = sy(A * 0.75 * Math.sin(2 * w * s)); if (k) c.lineTo(x, y); else c.moveTo(x, y); }
+          c.stroke();
+          ring(u, v, rad, inside ? COL.green : COL.blue, inside ? 1 : 0, 7);
+          cursor(g, inside ? COL.green : COL.ink);
+          hud(`${it((inT / Math.max(tot, 0.01)) * 100)}% dentro`, `${Math.max(0, Math.ceil(dur - t))} s`, 'Segui il cerchio');
+          return false;
+        },
+        result() { const pct = (inT / Math.max(tot, 0.01)) * 100; return { score: Math.round(pct), details: { inside: pct }, lines: [`Tempo dentro il cerchio: ${it(inT, 1)} s su ${it(tot, 1)} s`] }; },
+      };
+    },
+    // La fascia bersaglio si sposta tra i due piedi: il carico sinistro deve seguirla.
+    trasferimento(level) {
+      const swing = [10, 15, 20, 25, 30][level - 1], band = [9, 8, 7, 6, 5][level - 1], period = [10, 9, 8, 7, 6][level - 1];
+      let inT = 0, tot = 0;
+      return {
+        step(t, dt, g, p, dur) {
+          const target = 50 + swing * Math.sin((2 * Math.PI * t) / period);
+          const lead = 50 + swing * Math.sin((2 * Math.PI * (t + 0.4)) / period);
+          followLoad(lead);
+          const left = p ? footLoads(p, api.placement()).left : null;
+          const inside = left != null && Math.abs(left - target) <= band;
+          tot += dt; if (inside) inT += dt;
+          loadGauge(left, target, band, inside);
+          hud(`${it((inT / Math.max(tot, 0.01)) * 100)}% nella fascia`, `${Math.max(0, Math.ceil(dur - t))} s`, 'Porta il carico dove indica la fascia');
+          return false;
+        },
+        result() { const pct = (inT / Math.max(tot, 0.01)) * 100; return { score: Math.round(pct), details: { inside: pct }, lines: [`Oscillazione richiesta: ±${swing}% del carico`] }; },
+      };
+    },
+    // Carico fisso sul piede sinistro, con tolleranza: biofeedback per la concessione del carico.
+    prescritto(level) {
+      const band = [8, 7, 6, 5, 4][level - 1], target = Number($('trPres').value);
+      let inT = 0, tot = 0, sum = 0, n = 0;
+      return {
+        step(t, dt, g, p, dur) {
+          followLoad(target);
+          const left = p ? footLoads(p, api.placement()).left : null;
+          const inside = left != null && Math.abs(left - target) <= band;
+          tot += dt; if (inside) inT += dt; if (left != null) { sum += left; n++; }
+          loadGauge(left, target, band, inside);
+          hud(`${it((inT / Math.max(tot, 0.01)) * 100)}% nella fascia`, `${Math.max(0, Math.ceil(dur - t))} s`, `Sinistro ${target}% · destro ${100 - target}%, tolleranza ±${band}%`);
+          return false;
+        },
+        result() { const pct = (inT / Math.max(tot, 0.01)) * 100, mean = sum / Math.max(n, 1); return { score: Math.round(pct), details: { inside: pct, meanLeft: mean }, lines: [`Carico medio sul sinistro: ${it(mean)}% (richiesto ${target}%)`] }; },
+      };
+    },
+    // Restare fermi: cerchio piccolo e conteggio delle uscite.
+    fermo(level) {
+      const rad = [0.35, 0.28, 0.22, 0.17, 0.13][level - 1];
+      let inT = 0, tot = 0, exits = 0, wasIn = true, path = 0, prev = null;
+      return {
+        step(t, dt, g, p, dur) {
+          follow(0, 0);
+          const d = g ? Math.hypot(g.u, g.v) : 9, inside = d < rad;
+          tot += dt; if (inside) inT += dt;
+          if (wasIn && !inside) { exits++; api.beep(300, 80); } wasIn = inside;
+          if (p && prev) path += Math.hypot(p.x - prev.x, p.y - prev.y); prev = p;
+          bg();
+          ring(0, 0, rad, inside ? COL.green : COL.red, 0, 8);
+          cursor(g, inside ? COL.green : COL.red);
+          hud(`Uscite: ${exits}`, `${Math.max(0, Math.ceil(dur - t))} s`, 'Resta dentro il cerchio, il più fermo possibile');
+          return false;
+        },
+        result() { const pct = (inT / Math.max(tot, 0.01)) * 100; return { score: Math.round(pct), details: { inside: pct, exits, pathMm: path }, lines: [`Uscite dal cerchio: ${exits}`, `Percorso del centro di pressione: ${it(path)} mm`] }; },
+      };
+    },
+    // Porte che scendono: il peso a destra o a sinistra muove lo sciatore.
+    // Palloncini nelle 8 direzioni: raggiungerli e tenerli finché scoppiano; se si aspetta troppo volano via.
+    palloncini(level) {
       const dist = [0.45, 0.55, 0.65, 0.8, 0.95][level - 1], rad = [0.22, 0.19, 0.16, 0.14, 0.12][level - 1], dwell = 0.7, life = [7, 6, 5, 4.2, 3.6][level - 1];
       const order = []; for (let k = 0; k < 3; k++) order.push(...[0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5));
       const HUES = [COL.blue, COL.orange, COL.green, '#b07cff', '#ff6b9a'];
@@ -345,7 +462,7 @@ export function initTraining(api) {
       };
     },
     // Lucciola che vola su un otto: standole vicino si raccolgono le scintille.
-    inseguimento(level) {
+    lucciola(level) {
       const A = [0.4, 0.5, 0.6, 0.7, 0.8][level - 1], T = [16, 13, 11, 9, 7.5][level - 1], rad = [0.26, 0.22, 0.19, 0.16, 0.13][level - 1];
       let inT = 0, tot = 0, score = 0, streak = 0, acc = 0, best = 0; const trail = [];
       const pos = (t) => { const w = (2 * Math.PI) / T; return { u: A * Math.sin(w * t) + 0.05 * Math.sin(5.3 * t), v: A * 0.75 * Math.sin(2 * w * t) + 0.04 * Math.cos(4.1 * t) }; };
@@ -379,7 +496,7 @@ export function initTraining(api) {
       };
     },
     // Canoa sul fiume: il carico tra i piedi sposta la canoa, il fiume curva da una sponda all'altra.
-    trasferimento(level) {
+    canoa(level) {
       const swing = [10, 15, 20, 25, 30][level - 1], band = [10, 9, 8, 7, 6][level - 1], period = [10, 9, 8, 7, 6][level - 1];
       const SC = 30; // punti di carico che corrispondono a tutta la larghezza
       const riverAt = (t) => (swing / SC) * (Math.sin((2 * Math.PI * t) / period) * 0.85 + 0.15 * Math.sin((2 * Math.PI * t) / (period * 0.37)));
@@ -435,7 +552,7 @@ export function initTraining(api) {
       };
     },
     // Livella: la bolla deve restare nella zona del carico prescritto; il serbatoio si riempie e ogni 5 s pieni vale una stella.
-    prescritto(level) {
+    livella(level) {
       const band = [8, 7, 6, 5, 4][level - 1], target = Number($('trPres').value);
       let inT = 0, tot = 0, sum = 0, n = 0, streak = 0, stars = 0, tank = 0, shown = 0;
       return {
@@ -476,7 +593,7 @@ export function initTraining(api) {
       };
     },
     // Torre: ogni secondo e mezzo fermi nel cerchio si aggiunge un piano; uscendo cade quello in cima.
-    fermo(level) {
+    torre(level) {
       const rad = [0.35, 0.28, 0.22, 0.17, 0.13][level - 1], every = 1.5;
       let inT = 0, tot = 0, exits = 0, wasIn = true, path = 0, prev = null, hold = 0, best = 0;
       const tower = [], falling = [];
@@ -624,6 +741,18 @@ export function initTraining(api) {
       };
     },
   };
+  function loadGauge(left, target, band, inside) {
+    plain();
+    const x0 = W * 0.12, x1 = W * 0.88, y = H * 0.5, h = 90;
+    const X = (pct) => x1 - (pct / 100) * (x1 - x0); // carico sinistro alto = spostato a sinistra
+    c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(x0, y - h / 2, x1 - x0, h);
+    c.fillStyle = (inside ? COL.green : COL.orange) + '55'; c.fillRect(X(target + band), y - h / 2 - 20, X(target - band) - X(target + band), h + 40);
+    c.strokeStyle = inside ? COL.green : COL.orange; c.lineWidth = 4; c.strokeRect(X(target + band), y - h / 2 - 20, X(target - band) - X(target + band), h + 40);
+    c.fillStyle = COL.dim; c.fillRect(X(50) - 1, y - h / 2 - 40, 2, h + 80);
+    if (left != null) { const x = X(left); c.save(); c.shadowColor = COL.ink; c.shadowBlur = 20; c.fillStyle = inside ? COL.green : COL.ink; c.fillRect(x - 8, y - h / 2 - 30, 16, h + 60); c.restore(); }
+    c.textAlign = 'left'; c.font = '700 40px Bahnschrift, Segoe UI, sans-serif'; c.fillStyle = COL.blue; c.fillText(`Sinistro ${left == null ? '–' : it(left)}%`, x0, y + h + 90);
+    c.textAlign = 'right'; c.fillStyle = COL.orange; c.fillText(`Destro ${left == null ? '–' : it(100 - left)}%`, x1, y + h + 90);
+  }
   function followLoad(leftPct) {
     if (!api.simulated()) return;
     const pl = api.placement();
