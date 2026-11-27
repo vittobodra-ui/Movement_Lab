@@ -54,7 +54,7 @@ export function initTraining(api) {
       <div><h1>Allenamento dell’equilibrio</h1><p class="fine" id="trStatus"></p></div>
       <div class="tr-who"><span class="fine">Cliente</span> <b id="trWho">–</b></div>
     </div>
-    <div class="tr-games" id="trGames">${GAMES.map((g, i) => `<button type="button" class="tr-card" data-g="${g.id}" aria-pressed="${i === 0}"><b>${g.name}</b><span>${g.what}</span></button>`).join('')}</div>
+    <div class="tr-games" id="trGames">${GAMES.map((g, i) => `<button type="button" class="tr-card" data-g="${g.id}" aria-pressed="${i === 0}"><img class="tr-thumb" alt="" data-thumb="${g.id}"><b>${g.name}</b><span>${g.what}</span></button>`).join('')}</div>
     <div class="tr-set">
       <label>Livello<select id="trLevel">${LEVELS.map((l) => `<option value="${l}"${l === 2 ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Durata<select id="trDur"><option value="30">30 s</option><option value="45" selected>45 s</option><option value="60">60 s</option><option value="90">90 s</option></select></label>
@@ -770,6 +770,33 @@ export function initTraining(api) {
     box.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => { if (!confirm('Eliminare questo allenamento?')) return; await deleteSession(Number(b.dataset.del)); renderHistory(); }; });
   }
 
+  // Anteprime delle schede: ogni esercizio gioca qualche secondo da solo, senza suoni, e se ne fotografa un istante.
+  (function makeThumbs() {
+    const beep = api.beep, say = api.say, presVal = $('trPres').value;
+    api.beep = () => {}; api.say = () => {};
+    const rnd = Math.random; Math.random = () => 0.5; // anteprime sempre uguali
+    const tiny = document.createElement('canvas'); tiny.width = 400; tiny.height = 225; const tc = tiny.getContext('2d');
+    const SHOT = { bersagli: 2.2, inseguimento: 3.2, trasferimento: 2.4, prescritto: 3, fermo: 3, palloncini: 1.6, lucciola: 3.4, canoa: 3.6, livella: 4, torre: 6.5, slalom: 6, reazione: 3.0 };
+    const pl = api.placement();
+    for (const g of GAMES) {
+      try {
+        resetFx(); center = { x: 0, y: 0 };
+        const G = PLAY[g.id](2), end = SHOT[g.id] ?? 3, dt = 1 / 30;
+        for (let t = 0; t <= end; t += dt) {
+          // un cliente immaginario che oscilla piano attorno al centro, un po' più carico a sinistra
+          const u = 0.05 * Math.sin(t * 1.7), v = 0.03 * Math.sin(t * 1.1);
+          const pm = { x: (pl.xL + pl.xR) / 2 - 12 + u * 60, y: v * 40, total: 700 };
+          G.step(t, dt, { u, v }, pm, 45);
+        }
+        // i giochi a cerchio si inquadrano al centro, gli altri interi
+        const full = ['trasferimento', 'prescritto', 'livella', 'canoa', 'torre'].includes(g.id);
+        if (full) tc.drawImage(cv, 0, 0, tiny.width, tiny.height); else tc.drawImage(cv, W * 0.14, H * 0.1, W * 0.72, H * 0.72 * 0.98, 0, 0, tiny.width, tiny.height);
+        const img = root.querySelector(`img[data-thumb="${g.id}"]`); if (img) img.src = tiny.toDataURL('image/jpeg', 0.8);
+      } catch { /* senza anteprima */ }
+    }
+    resetFx(); center = { x: 0, y: 0 }; $('trPres').value = presVal;
+    api.beep = beep; api.say = say; Math.random = rnd;
+  })();
   // anteprima dal vivo quando non si gioca
   (function preview() { requestAnimationFrame(preview); if (!root.hidden && !run && !resultShown && !document.hidden) idle(); })();
   return { show() { refreshInfo(); if (!run) idle(); } };
