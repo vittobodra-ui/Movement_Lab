@@ -1,6 +1,6 @@
 import { PROTOCOLS, protocolById, customProtocol, NAMES, VIEW_NAMES, defaultView, viewList, CATEGORIES, categoryOf, unilateral } from './movimento-measure.js';
 import { reanalyzePack } from './movimento-analysis.js';
-import { setErrorsHtml, cueSvg } from './movimento-errori.js';
+import { setErrorsHtml, cueSvg, setFindings } from './movimento-errori.js';
 import { drawPose, drawAlerts } from './movimento-overlay.js';
 import { Station } from './movimento-station.js';
 import { xfControls } from './movimento-camxf.js';
@@ -572,6 +572,7 @@ async function finishSet() {
     } catch (e) { console.error(e); setHint(b.k, `Serie non salvata del tutto: ${e.message}. Lo spazio del dispositivo potrebbe essere esaurito.`, true, 8000); }
   }
   fillPeople();
+  casaHandoff(session, ids[0]);
   location.hash = `#result/${session.id}/${ids[0]}`;
 }
 const lastBlobs = new Map();
@@ -834,6 +835,28 @@ async function renderCompare(a, b) {
   $('cmpPlay').onclick = () => { if (ra.playing || rb.playing) { ra.pause(); rb.pause(); } else { ra.play(); rb.play(); } };
 }
 
+/* ---------- programma a casa (versione per telefono) ---------- */
+// Se l'esercizio è stato aperto dal programma a casa, il risultato torna lì con un riassunto.
+function casaRet() {
+  try { const r = JSON.parse(localStorage.getItem('casa_ret') || 'null'); return r && Date.now() - r.t < 3 * 3600e3 ? r : null; } catch { return null; }
+}
+function casaHandoff(sess, setId) {
+  const r = casaRet(); if (!r) return;
+  const set = sess.sets.find((k) => k.id === setId); if (!set) return;
+  let flags = [];
+  try { flags = setFindings(set).filter((f) => f.state === 'flag').map((f) => f.title); } catch { /* senza errori */ }
+  const res = { key: r.key, sessionId: sess.id, setId, name: set.name, view: set.view, reps: set.summary?.reps?.length ?? 0, durationS: Math.round(set.summary?.durationS ?? 0), flags, at: Date.now(), simulated: !!set.simulated };
+  try { localStorage.setItem('casa_result', JSON.stringify(res)); } catch { /* non salvato */ }
+}
+function casaBar(page) {
+  const r = casaRet(); let bar = document.getElementById('casaBar');
+  document.documentElement.classList.toggle('casa-mode', !!r);
+  if (r?.person && !$('person').value) $('person').value = r.person;
+  if (!r || page === 'capture') { bar?.remove(); return; }
+  if (!bar) { bar = document.createElement('a'); bar.id = 'casaBar'; bar.className = 'casa-bar'; document.body.append(bar); }
+  bar.href = r.back; bar.textContent = '← Torna al mio programma';
+}
+
 /* ---------- navigazione ---------- */
 async function route() {
   const [page, a, b, c] = (location.hash.slice(1) || 'home').split('/');
@@ -849,6 +872,7 @@ async function route() {
   if (showing === 'result') renderResult(a, b);
   if (showing === 'compare') renderCompare(a, b);
   if (page === 'capture') await openCapture(a, b, c);
+  casaBar(page);
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);

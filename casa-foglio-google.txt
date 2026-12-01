@@ -1,0 +1,111 @@
+// Movement Lab – Programma a casa: archivio sul Foglio Google di Vittorio.
+// Dove incollarlo: nel Foglio Google, menu Estensioni > Apps Script. Sostituisci tutto il contenuto con questo testo.
+// 1) Cambia il PIN qui sotto (lo userai nella pagina "Programmi a casa" di Movement Lab).
+// 2) Salva, scegli la funzione "prepara" e premi Esegui (Google chiede l'autorizzazione la prima volta).
+// 3) Distribuisci > Nuova distribuzione > tipo "App web": Esegui come "Me", Chi ha accesso "Chiunque". Copia l'URL dell'app web.
+
+const PIN = 'CAMBIA-QUESTO-PIN';
+// Solo se lo script non è aperto dal menu Estensioni del foglio: incolla qui l'ID del foglio (la parte dell'indirizzo dopo /d/).
+const FOGLIO_ID = '';
+
+const FOGLI = {
+  Clienti: ['chiave', 'nome', 'creato', 'attivo'],
+  Allenamenti: ['id', 'ricevuto', 'chiave', 'cliente', 'giorno', 'ora', 'esercizio', 'chiave_esercizio', 'modo', 'serie', 'ripetizioni', 'tenuta_s', 'fatica', 'dolore', 'note', 'rip_camera', 'durata_camera_s', 'da_correggere', 'prova'],
+  Programmi: ['chiave', 'cliente', 'titolo', 'aggiornato', 'esercizi'],
+};
+
+function prepara() { Object.keys(FOGLI).forEach(foglio); }
+
+function foglio(nome) {
+  const ss = FOGLIO_ID ? SpreadsheetApp.openById(FOGLIO_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(nome);
+  if (!sh) { sh = ss.insertSheet(nome); sh.appendRow(FOGLI[nome]); sh.setFrozenRows(1); sh.getRange(1, 1, 1, FOGLI[nome].length).setFontWeight('bold'); }
+  return sh;
+}
+function righe(nome) {
+  const sh = foglio(nome), v = sh.getDataRange().getValues();
+  const head = v.shift();
+  return v.map((r, i) => { const o = { _row: i + 2 }; head.forEach((h, j) => { o[h] = r[j]; }); return o; });
+}
+const testo = (s, n) => String(s == null ? '' : s).slice(0, n || 200);
+const num = (x) => (isFinite(Number(x)) ? Number(x) : 0);
+
+function doGet() { return out({ ok: true, servizio: 'movement-lab-casa' }); }
+
+function doPost(e) {
+  let b;
+  try { b = JSON.parse(e.postData.contents); } catch (err) { return out({ ok: false, error: 'richiesta non valida' }); }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return out(gestisci(b)); } catch (err) { return out({ ok: false, error: String(err && err.message || err) }); } finally { lock.releaseLock(); }
+}
+
+function pinOk(b) {
+  const p = PropertiesService.getScriptProperties().getProperty('PIN') || PIN;
+  return p && p !== 'CAMBIA-QUESTO-PIN' && String(b.pin) === String(p);
+}
+function cliente(key) {
+  if (!key) return null;
+  return righe('Clienti').find((c) => c.chiave === key && c.attivo !== 'no') || null;
+}
+
+function gestisci(b) {
+  // Richieste di Vittorio (con il PIN)
+  if (b.action === 'dump' || b.action === 'addClient' || b.action === 'removeClient' || b.action === 'renameClient') {
+    if (!pinOk(b)) return { ok: false, error: 'PIN sbagliato o non ancora impostato' };
+    if (b.action === 'addClient') {
+      if (!/^[\w-]{10,40}$/.test(b.key || '')) return { ok: false, error: 'chiave non valida' };
+      foglio('Clienti').appendRow([b.key, testo(b.name, 80), new Date(), 'sì']);
+      return { ok: true };
+    }
+    if (b.action === 'removeClient' || b.action === 'renameClient') {
+      const c = righe('Clienti').find((x) => x.chiave === b.key);
+      if (!c) return { ok: false, error: 'cliente non trovato' };
+      if (b.action === 'removeClient') foglio('Clienti').getRange(c._row, 4).setValue('no');
+      else foglio('Clienti').getRange(c._row, 2).setValue(testo(b.name, 80));
+      return { ok: true };
+    }
+    const strip = (o) => { delete o._row; return o; };
+    return {
+      ok: true,
+      clients: righe('Clienti').map(strip),
+      logs: righe('Allenamenti').map(strip),
+      programs: righe('Programmi').map((p) => { let ex = []; try { ex = JSON.parse(p.esercizi); } catch (err) {} return { chiave: p.chiave, cliente: p.cliente, titolo: p.titolo, aggiornato: p.aggiornato, esercizi: ex }; }),
+    };
+  }
+  // Richieste del telefono del cliente (con la sua chiave personale)
+  const c = cliente(b.key);
+  if (!c) return { ok: false, error: 'link non più valido: chiedi a Vittorio un link nuovo' };
+  if (b.action === 'log') {
+    const sh = foglio('Allenamenti');
+    const visti = new Set(righe('Allenamenti').map((r) => String(r.id)));
+    const nuove = [];
+    (b.entries || []).slice(0, 300).forEach((l) => {
+      if (!l || !l.id || visti.has(String(l.id))) return;
+      visti.add(String(l.id));
+      const cam = l.cam || {};
+      nuove.push([testo(l.id, 40), new Date(), c.chiave, c.nome, "'" + testo(l.day, 10), l.t ? new Date(Number(l.t)) : '', testo(l.ex, 120), testo(l.k, 80), testo(l.mode, 10),
+        num(l.sets), num(l.reps), num(l.hold), num(l.effort), num(l.pain), testo(l.note, 500), cam.reps != null ? num(cam.reps) : '', cam.durationS != null ? num(cam.durationS) : '',
+        (cam.flags || []).map((f) => testo(f, 120)).join(' | '), cam.simulated ? 'sì' : '']);
+    });
+    if (nuove.length) sh.getRange(sh.getLastRow() + 1, 1, nuove.length, nuove[0].length).setValues(nuove);
+    return { ok: true, added: nuove.length };
+  }
+  if (b.action === 'delete') {
+    const ids = new Set((b.ids || []).map(String));
+    const sh = foglio('Allenamenti');
+    righe('Allenamenti').filter((r) => ids.has(String(r.id)) && r.chiave === c.chiave).map((r) => r._row).sort((x, y) => y - x).forEach((row) => sh.deleteRow(row));
+    return { ok: true };
+  }
+  if (b.action === 'program') {
+    const ex = (b.exercises || []).slice(0, 60).map((e) => ({ k: testo(e.k, 80), name: testo(e.name, 120), sets: num(e.sets), reps: num(e.reps), repsMax: num(e.repsMax), hold: num(e.hold), load: testo(e.load, 30), protocol: testo(e.protocol, 20) }));
+    const sh = foglio('Programmi');
+    const p = righe('Programmi').find((x) => x.chiave === c.chiave);
+    const row = [c.chiave, c.nome, testo(b.title, 120), new Date(), JSON.stringify(ex)];
+    if (p) sh.getRange(p._row, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    return { ok: true };
+  }
+  return { ok: false, error: 'azione sconosciuta' };
+}
+
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
