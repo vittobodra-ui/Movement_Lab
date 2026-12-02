@@ -367,3 +367,31 @@ body[data-platform="mobile"] .exsel select { font-size: 1rem; }
 .side-cmp .asym { font-weight: 700; white-space: nowrap; }
 .side-cmp .asym-note { display: block; font-size: .78rem; color: #5d6873; }
 
+
+/* ---------- giochi con la camera ---------- */
+.gm { max-width: 1280px; margin: 0 auto; padding: 1rem 16px 2rem; }
+.gm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.gm-who { font-size: 1rem; }
+.gm-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .6rem; margin-bottom: .9rem; }
+.gm-card { text-align: left; display: grid; gap: .25rem; align-content: start; padding: .65rem .8rem; border-radius: 8px; border: 1.5px solid var(--line); background: var(--panel); min-height: 0; }
+.gm-thumb { width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: #0d1b2b; display: block; margin-bottom: .2rem; object-fit: cover; }
+.gm-card b { font-size: 1rem; }
+.gm-card span { font-size: .8rem; color: var(--ink2); line-height: 1.35; }
+.gm-card[aria-pressed="true"] { border-color: var(--l); background: color-mix(in srgb, var(--l) 14%, var(--panel)); color: var(--ink); }
+.gm-card[aria-pressed="true"] span { color: var(--ink); }
+.gm-set { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; }
+.gm-set label { min-width: 120px; }
+.gm-set input[type="range"] { padding: 0; min-height: 32px; }
+.gm-btns { display: flex; gap: .5rem; flex-wrap: wrap; margin-left: auto; }
+.gm-arena { position: relative; margin-top: .6rem; background: #0d1b2b; border-radius: 10px; overflow: hidden; }
+.gm-arena canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.gm-arena:fullscreen { display: flex; align-items: center; justify-content: center; border-radius: 0; }
+.gm-arena:fullscreen canvas { width: auto; height: 100vh; max-width: 100vw; }
+.gm-stop { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #e0284a; border-color: #e0284a; color: #fff; font-weight: 600; }
+.gm-hist { margin-top: 1.2rem; border-top: 1.5px solid var(--ink); padding-top: .6rem; }
+.gm-hist table { width: 100%; border-collapse: collapse; font-size: .9rem; color: var(--ink); }
+.gm-hist th, .gm-hist td { text-align: left; padding: .3rem .4rem; border-bottom: 1px solid var(--line); }
+.gm-best { color: var(--l); font-size: .78rem; text-transform: uppercase; }
+.gm-card small { font-size: .74rem; color: var(--ink2); font-weight: 600; }
+.gm-card:disabled { opacity: .55; }
+.gm-hist h2 { font-size: 1.05rem; margin: 0 0 .4rem; }

@@ -9,6 +9,7 @@ import { Review } from './movimento-review.js';
 import { renderReport, renderArchive, repsTable, bindCharts, download, it, setName, setSide, sideLabel, fmtDate } from './movimento-report.js';
 import { saveSession, getSession, allSessions, putMedia, getMedia, deleteMedia, packFrames } from './movimento-store.js';
 import { movimentoLive, movimentoSetFlags, flagLine, mark, sideWord } from './asym.js';
+import { initGames } from './movimento-giochi.js';
 
 const PLATFORM = document.body.dataset.platform;
 const isPhone = PLATFORM === 'mobile';
@@ -838,12 +839,13 @@ async function renderCompare(a, b) {
 async function route() {
   const [page, a, b, c] = (location.hash.slice(1) || 'home').split('/');
   closeCapture(); closeReviews();
-  const known = ['home', 'archivio', 'report', 'guida', 'result', 'compare'];
+  const known = ['home', 'giochi', 'archivio', 'report', 'guida', 'result', 'compare'];
   const showing = page === 'capture' ? 'home' : known.includes(page) ? page : 'home';
   for (const p of known) $(p).hidden = p !== showing;
   document.querySelectorAll('[data-nav]').forEach((x) => { if (x.dataset.nav === showing) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   NOTE(isSecureContext ? '' : 'Per usare la camera apri l’app da un indirizzo sicuro (https).', !isSecureContext);
   if (showing === 'home') { if (session) { const fresh = await getSession(session.id).catch(() => null); if (fresh) session = fresh; } renderHome(); }
+  if (showing === 'giochi') games.show(); else games.hide();
   if (showing === 'archivio') renderArchive($('archivio'));
   if (showing === 'report') renderReport($('report'), Number(a), b);
   if (showing === 'result') renderResult(a, b);
@@ -851,6 +853,8 @@ async function route() {
   if (page === 'capture') await openCapture(a, b, c);
   scrollTo(0, 0);
 }
+// Giochi con la camera: la persona è quella scritta nella sessione.
+const games = initGames({ root: $('giochi'), person: () => $('person').value.trim(), model: () => settings.model, sound: () => settings.sound });
 addEventListener('hashchange', route);
 (async () => {
   const drafts = (await allSessions().catch(() => [])).filter((s) => s.draft && s.sets?.length);
