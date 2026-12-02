@@ -37,7 +37,7 @@ const deleteSession = (id) => tx('readwrite', (o) => o.delete(id));
 /* ---------- giochi ---------- */
 // full: serve tutto il corpo nell'inquadratura (piedi compresi)
 export const GAMES = [
-  { id: 'palloncini', name: 'Palloncini', what: 'Scoppia i palloncini toccandoli con le mani prima che volino via. Dal livello 3 i blu vanno presi con la sinistra e gli arancioni con la destra. Allena la mobilità delle spalle e il raggiungimento.', unit: 'punti', short: 'punti' },
+  { id: 'palloncini', name: 'Palloncini', what: 'Scoppia i palloncini toccandoli con le mani prima che volino via. Più alto il livello, più sono sparsi e lontani: dal livello 3 serve un passo o un affondo, e i blu vanno presi con la sinistra e gli arancioni con la destra. Allena mobilità delle spalle e raggiungimento.', unit: 'punti', short: 'punti' },
   { id: 'specchio', name: 'Specchio', what: 'Copia la posizione delle braccia mostrata dalla sagoma e tienila un attimo. Allena la mobilità delle spalle e il controllo del movimento.', unit: 'posizioni', short: 'posizioni' },
   { id: 'reazione', name: 'Reazione', what: 'Quando un riquadro diventa verde toccalo il più in fretta possibile. Dal livello 3 il rosso non va toccato. Misura il tempo di reazione.', unit: 'ms', short: 'ms', lower: true },
   { id: 'slalom', name: 'Slalom', what: 'Sposta il busto a destra e a sinistra per far passare lo sciatore tra le porte. Allena il trasferimento del peso e la coordinazione.', unit: 'porte', short: 'porte' },
@@ -306,14 +306,28 @@ export function initGames(api) {
   // Le distanze si misurano in larghezze di spalle o in lunghezze del braccio, così valgono a ogni distanza dalla camera.
   const PLAY = {
     palloncini(level) {
-      const reach = [0.6, 0.7, 0.8, 0.88, 0.95][level - 1], life = [5, 4.2, 3.6, 3.1, 2.6][level - 1], many = [1, 1, 2, 2, 3][level - 1], colored = level >= 3;
-      let list = [], score = 0, pops = 0, miss = 0, wrong = 0, combo = 0, next = 0.3, n = 0; const side = { L: 0, R: 0 };
+      const reach = [1.2, 1.4, 1.6, 1.8, 2][level - 1], life = [5, 4.2, 3.6, 3.1, 2.6][level - 1], many = [1, 1, 2, 2, 3][level - 1], colored = level >= 3;
+      let list = [], score = 0, pops = 0, miss = 0, wrong = 0, combo = 0, next = 0.3, n = 0, lastSide = 1, recent = []; const side = { L: 0, R: 0 };
+      // I palloncini nascono attorno a una spalla, da vicino fino a oltre la distanza del braccio (dal livello 3 serve
+      // un passo o un affondo): in basso di lato, in fuori, in alto, mai davanti alla testa e lontani dagli ultimi usciti.
       function spawn(t) {
-        const ang = (-25 + Math.random() * 230) * DEG, r = base.armLen * reach * (0.75 + Math.random() * 0.3);
-        const x = clamp(base.sh.x + Math.cos(ang) * r * (Math.random() < 0.5 ? -1 : 1), 90, W - 90), y = clamp(base.sh.y - Math.sin(ang) * r, 130, H - 90);
-        n++;
-        const gold = n % 7 === 0, hand = colored ? (x < base.sh.x - base.shW * 0.4 ? (Math.random() < 0.3 ? 'R' : 'L') : x > base.sh.x + base.shW * 0.4 ? (Math.random() < 0.3 ? 'L' : 'R') : Math.random() < 0.5 ? 'L' : 'R') : null;
-        list.push({ x, y, y0: y, t0: t, r: Math.max(42, base.shW * 0.32), gold, hand, wob: Math.random() * 6 });
+        const s = Math.random() < 0.75 ? -lastSide : lastSide; lastSide = s;
+        const o = { x: base.sh.x + s * base.shW / 2, y: base.sh.y }, arm = Math.max(base.armLen, base.shW * 1.5);
+        const head = { x: base.sh.x, y: base.sh.y - base.shW * 0.75 }, rb = Math.max(42, base.shW * 0.32);
+        let best = null, bestScore = -1;
+        for (let k = 0; k < 24; k++) {
+          const ang = (-60 + Math.random() * 185) * DEG, r = arm * Math.sqrt(0.42 + Math.random() * (reach * reach - 0.42));
+          const x = o.x + s * Math.cos(ang) * r, y = o.y - Math.sin(ang) * r;
+          // fuori dallo schermo si scarta: schiacciati sul bordo finirebbero tutti in fila sopra la testa
+          if (x < rb + 40 || x > W - rb - 40 || y < rb + 110 || y > H - rb - 40) continue;
+          const far = Math.min(dist({ x, y }, head) / (base.shW * 1.1), ...list.map((b) => dist({ x, y }, { x: b.x, y: b.y }) / (rb * 3)), ...recent.map((q) => dist({ x, y }, q) / (arm * 0.9)), 3);
+          if (far > bestScore) { best = { x, y }; bestScore = far; }
+          if (far >= 1) break; // il primo punto libero: così si riempie tutta la zona, non solo i bordi
+        }
+        if (!best) best = { x: clamp(o.x + s * arm * 0.9, rb + 40, W - rb - 40), y: clamp(o.y + arm * 0.2, rb + 110, H - rb - 40) };
+        recent = [best, ...recent].slice(0, 3); n++;
+        const gold = n % 7 === 0, hand = colored ? (Math.random() < 0.25 ? (s < 0 ? 'R' : 'L') : s < 0 ? 'L' : 'R') : null;
+        list.push({ x: best.x, y: best.y, y0: best.y, t0: t, r: rb, gold, hand, wob: Math.random() * 6 });
       }
       return {
         step(t, dt, B) {
