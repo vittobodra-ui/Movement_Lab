@@ -32,7 +32,7 @@ function buildBar() {
   const bar = document.createElement('div');
   bar.className = 'labbar no-print';
   bar.innerHTML = `<a class="labname" href="${base}#home">Movement Lab</a>
-    <nav aria-label="Programmi">${link('corsa.html', 'Corsa', 'corsa')}${link('movimento.html', 'Analisi movimento', 'movimento')}${link('stabilometria.html', 'Stabilometria', 'stabilometria')}${link('bici.html', 'Bici', 'bici')}${link('#clienti', 'Clienti', 'clienti')}${link('#aiuto', 'Aiuto', 'aiuto')}</nav>
+    <nav aria-label="Programmi">${link('corsa.html', 'Corsa', 'corsa')}${link('movimento.html', 'Analisi movimento', 'movimento')}${link('stabilometria.html', 'Stabilometria', 'stabilometria')}${link('bici.html', 'Bici', 'bici')}${link('valutazione.html', 'Valutazione', 'valutazione')}${link('#clienti', 'Clienti', 'clienti')}${link('#aiuto', 'Aiuto', 'aiuto')}</nav>
     <span class="labclient" id="labClient"></span><button type="button" class="labinstall" id="labInstall" hidden>Installa l’app</button>
     <span class="lablang" role="group" aria-label="Lingua / Language" data-no-tr><button type="button" data-lang="it" aria-pressed="${LANG === 'it'}" title="Italiano">IT</button><button type="button" data-lang="en" aria-pressed="${LANG === 'en'}" title="English">EN</button></span>`;
   document.body.prepend(bar);

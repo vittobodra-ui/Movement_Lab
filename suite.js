@@ -43,6 +43,7 @@ function analysisDetail(a) {
   if (a.mod === 'corsa') return [a.doc.speed ? `${a.doc.speed} km/h` : null, Object.keys(a.doc.views ?? {}).map((v) => VIEW[v]).join(', ')].filter(Boolean).join(', ');
   if (a.mod === 'movimento') return [...new Set(a.doc.sets.map((s) => s.name))].join(', ');
   if (a.mod === 'bici') return [a.doc.bike, `${a.doc.views?.side?.cycles ?? 0} giri`].filter(Boolean).join(', ');
+  if (a.mod === 'valutazione') { const n = Object.keys(a.doc.tests ?? {}).length; return `${n} ${n === 1 ? 'prova' : 'prove'} con camera e pedana`; }
   return a.doc.tests.map((t) => t.label).join(', ');
 }
 const isSim = (a) => a.mod === 'movimento' ? a.doc.sets.some((s) => s.simulated) : !!a.doc.simulated;
@@ -162,7 +163,7 @@ async function doImport(e) {
   msg.textContent = 'Importo…';
   try {
     const r = await importAny(JSON.parse(await f.text()));
-    const parts = [r.corsa ? `${r.corsa} di corsa` : null, r.movimento ? `${r.movimento} di analisi del movimento` : null, r.stabilometria ? `${r.stabilometria} di stabilometria` : null, r.bici ? `${r.bici} di bici` : null].filter(Boolean);
+    const parts = [r.corsa ? `${r.corsa} di corsa` : null, r.movimento ? `${r.movimento} di analisi del movimento` : null, r.stabilometria ? `${r.stabilometria} di stabilometria` : null, r.bici ? `${r.bici} di bici` : null, r.valutazione ? `${r.valutazione} valutazioni complete` : null].filter(Boolean);
     msg.textContent = parts.length ? `Importate: ${parts.join(', ')}.` : 'Importati i dati dei clienti.';
     await renderHome();
   } catch { msg.textContent = 'Questo file non è una copia di Movement Lab né un archivio delle app precedenti.'; }
@@ -194,6 +195,13 @@ function biciTable(list) {
     return `<tr><th scope="row"><a href="${reportHref(a)}">${day(a.at)}</a>${a.doc.simulated ? '<br><span class="u">simulazione</span>' : ''}</th><td>${esc(a.doc.bike) || '–'}</td><td class="n">${it(S.kneeExt)}</td><td class="n">${it(S.hipMin)}</td><td class="n">${it(S.trunk)}</td><td class="n">${it(S.kops)}</td><td class="n">${F.kneeTravel_L != null ? `${it(F.kneeTravel_L)} / ${it(F.kneeTravel_R)}` : '–'}</td></tr>`;
   }).join('');
   return `<section class="sheet-sec"><h2>Bici</h2><div class="tablewrap"><table class="metrics"><thead><tr><th>Data</th><th>Bici</th><th class="n">Ginocchio in basso °</th><th class="n">Anca in alto °</th><th class="n">Busto °</th><th class="n">Ginocchio sul pedale mm</th><th class="n">Ginocchi di lato sin / des mm</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+}
+function valutazioneTable(list) {
+  const body = list.map((a) => {
+    const t = a.doc.tests ?? {}, E = t.eo?.cam, B = t.eo?.board, arm = (id, s) => t[id]?.cam?.arms?.[s]?.max ?? t.abd?.cam?.arms?.[s]?.max;
+    return `<tr><th scope="row"><a href="${reportHref(a)}">${day(a.at)}</a>${a.doc.simulated ? '<br><span class="u">simulazione</span>' : ''}</th><td class="n">${E ? it(E.shoulders, 1) : '–'}</td><td class="n">${E ? it(E.pelvis, 1) : '–'}</td><td class="n">${B?.loads ? `${it(B.loads.left)} / ${it(B.loads.right)}` : '–'}</td><td class="n">${arm('armL', 'L') != null ? `${it(arm('armL', 'L'))} / ${it(arm('armR', 'R'))}` : '–'}</td><td class="n">${t.slL?.board || t.slR?.board ? `${it(t.slL?.board?.area)} / ${it(t.slR?.board?.area)}` : '–'}</td></tr>`;
+  }).join('');
+  return `<section class="sheet-sec"><h2>Valutazione completa</h2><div class="tablewrap"><table class="metrics"><thead><tr><th>Data</th><th class="n">Spalle °</th><th class="n">Bacino °</th><th class="n">Carico sin / des %</th><th class="n">Braccia sin / des °</th><th class="n">Un piede sin / des mm²</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 function corsaTable(list) {
   const body = list.map((a) => {
@@ -267,6 +275,7 @@ async function renderSheet(rawName) {
     ${byMod('movimento').length ? movimentoTable(byMod('movimento')) : ''}
     ${byMod('stabilometria').length ? stabiloTable(byMod('stabilometria')) : ''}
     ${byMod('bici').length ? biciTable(byMod('bici')) : ''}
+    ${byMod('valutazione').length ? valutazioneTable(byMod('valutazione')) : ''}
     ${c.analyses.length ? '<p class="fine disclaimer">Stime da video 2D e da pedana con 4 sensori, utili per seguire la stessa persona nel tempo con lo stesso protocollo. Non sono misure di laboratorio e non costituiscono una diagnosi. Ogni data apre il report completo.</p>' : '<p class="empty">Nessuna analisi salvata per questo cliente.</p>'}
   </div>`;
   root.querySelector('#printSheet').onclick = () => print();

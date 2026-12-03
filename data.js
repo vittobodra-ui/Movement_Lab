@@ -7,9 +7,10 @@ const DEF = {
   bici: { db: 'analisi-bici', stores: { sessions: 'id' }, main: 'sessions' },
   lab: { db: 'laboratorio-movimento', stores: { clients: 'key' }, main: 'clients' },
   allena: { db: 'allenamento-equilibrio', stores: { sessions: 'id' }, main: 'sessions' },
+  valutazione: { db: 'valutazione-completa', stores: { sessions: 'id' }, main: 'sessions' },
 };
-export const MODULES = ['corsa', 'movimento', 'stabilometria', 'bici'];
-export const MODULE_NAMES = { corsa: 'Corsa', movimento: 'Analisi movimento', stabilometria: 'Stabilometria', bici: 'Bici' };
+export const MODULES = ['corsa', 'movimento', 'stabilometria', 'bici', 'valutazione'];
+export const MODULE_NAMES = { corsa: 'Corsa', movimento: 'Analisi movimento', stabilometria: 'Stabilometria', bici: 'Bici', valutazione: 'Valutazione completa' };
 
 function open(mod) {
   const d = DEF[mod];
@@ -34,7 +35,7 @@ export const normName = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLoc
 export const cleanName = (s) => String(s ?? '').trim().replace(/\s+/g, ' ');
 export const personOf = (mod, doc) => (mod === 'stabilometria' ? doc.client?.name : doc.person) ?? '';
 function setPerson(mod, doc, name) { if (mod === 'stabilometria') doc.client = { ...(doc.client ?? {}), name }; else doc.person = name; }
-const hasContent = (mod, d) => (mod === 'corsa' ? !!d.views : mod === 'movimento' ? d.sets?.length > 0 : mod === 'bici' ? !!d.views?.side : d.tests?.length > 0);
+const hasContent = (mod, d) => (mod === 'corsa' ? !!d.views : mod === 'movimento' ? d.sets?.length > 0 : mod === 'bici' ? !!d.views?.side : mod === 'valutazione' ? Object.keys(d.tests ?? {}).length > 0 : d.tests?.length > 0);
 
 // Tutte le analisi salvate, dalla più recente.
 export async function allAnalyses() {
@@ -58,7 +59,7 @@ export async function clientList(analyses = null) {
   const list = analyses ?? await allAnalyses();
   const reg = await readAll('lab').catch(() => []);
   const map = new Map();
-  const get = (key, name) => { if (!map.has(key)) map.set(key, { key, name, birth: '', height: '', counts: { corsa: 0, movimento: 0, stabilometria: 0, bici: 0 }, last: 0, analyses: [] }); return map.get(key); };
+  const get = (key, name) => { if (!map.has(key)) map.set(key, { key, name, birth: '', height: '', counts: { corsa: 0, movimento: 0, stabilometria: 0, bici: 0, valutazione: 0 }, last: 0, analyses: [] }); return map.get(key); };
   for (const r of reg) { const c = get(r.key, r.name); c.birth = r.birth ?? ''; c.height = r.height ?? ''; c.last = 0; }
   for (const a of list) {
     if (!a.key) continue;
@@ -66,6 +67,7 @@ export async function clientList(analyses = null) {
     c.counts[a.mod]++; c.analyses.push(a); c.last = Math.max(c.last, a.at);
     if (a.mod === 'stabilometria') { c.birth ||= a.doc.client?.birth ?? ''; c.height ||= a.doc.client?.height ?? ''; }
     if (a.mod === 'corsa') c.height ||= a.doc.heightCm ?? '';
+    if (a.mod === 'valutazione') c.height ||= a.doc.height ?? '';
   }
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'it'));
 }
@@ -96,20 +98,21 @@ export async function deleteClient(name) {
 /* ---------- copia di sicurezza ---------- */
 export const BACKUP_FORMAT = 'laboratorio-movimento';
 export async function exportAll() {
-  return { format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(), clients: await readAll('lab').catch(() => []), corsa: await readAll('corsa').catch(() => []), movimento: await readAll('movimento').catch(() => []), stabilometria: await readAll('stabilometria').catch(() => []), bici: await readAll('bici').catch(() => []), allena: await readAll('allena').catch(() => []) };
+  return { format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(), clients: await readAll('lab').catch(() => []), corsa: await readAll('corsa').catch(() => []), movimento: await readAll('movimento').catch(() => []), stabilometria: await readAll('stabilometria').catch(() => []), bici: await readAll('bici').catch(() => []), valutazione: await readAll('valutazione').catch(() => []), allena: await readAll('allena').catch(() => []) };
 }
 const validFor = {
   bici: (d) => d && d.id != null && d.kind === 'bici' && d.views && typeof d.views === 'object',
   corsa: (d) => d && d.id != null && d.kind !== 'bici' && d.views && typeof d.views === 'object',
   movimento: (d) => d && d.id != null && Array.isArray(d.sets),
   stabilometria: (d) => d && d.id != null && Array.isArray(d.tests),
+  valutazione: (d) => d && d.id != null && d.kind === 'valutazione' && d.tests && typeof d.tests === 'object',
 };
 // Accetta la copia unica e anche i file esportati dalle singole app di prima.
 export async function importAny(data) {
-  const buckets = { corsa: [], movimento: [], stabilometria: [], bici: [] };
+  const buckets = { corsa: [], movimento: [], stabilometria: [], bici: [], valutazione: [] };
   let clients = [];
   if (Array.isArray(data)) {
-    for (const d of data) { if (validFor.bici(d)) buckets.bici.push(d); else if (validFor.corsa(d)) buckets.corsa.push(d); else if (validFor.movimento(d)) buckets.movimento.push(d); else if (validFor.stabilometria(d)) buckets.stabilometria.push(d); }
+    for (const d of data) { if (validFor.valutazione(d)) buckets.valutazione.push(d); else if (validFor.bici(d)) buckets.bici.push(d); else if (validFor.corsa(d)) buckets.corsa.push(d); else if (validFor.movimento(d)) buckets.movimento.push(d); else if (validFor.stabilometria(d)) buckets.stabilometria.push(d); }
   } else if (data?.format === BACKUP_FORMAT) {
     for (const mod of MODULES) buckets[mod] = (data[mod] ?? []).filter(validFor[mod]);
     clients = (data.clients ?? []).filter((c) => c?.key && c?.name);
@@ -125,5 +128,5 @@ export async function importAny(data) {
   // Allenamenti dell'equilibrio: si ripristinano insieme al resto.
   const allena = data?.format === BACKUP_FORMAT ? (data.allena ?? []).filter((d) => d && d.id != null && d.game) : [];
   if (allena.length) await putMany('allena', allena);
-  return { corsa: buckets.corsa.length, movimento: buckets.movimento.length, stabilometria: buckets.stabilometria.length, bici: buckets.bici.length, clients: clients.length };
+  return { corsa: buckets.corsa.length, movimento: buckets.movimento.length, stabilometria: buckets.stabilometria.length, bici: buckets.bici.length, valutazione: buckets.valutazione.length, clients: clients.length };
 }

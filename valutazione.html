@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Valutazione completa, Movement Lab</title>
+<meta name="theme-color" content="#0d1b2b">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="suite.css">
+<link rel="stylesheet" href="valutazione-styles.css">
+<link rel="stylesheet" href="suitebar.css">
+</head>
+<body data-module="valutazione">
+<nav class="subnav no-print" aria-label="Valutazione completa"><a href="#home">Nuova valutazione</a><a href="#archivio">Archivio</a><a href="#guida">Guida</a></nav>
+
+<main id="home" class="page">
+  <h1>Valutazione completa</h1>
+  <p class="fine">La persona sta sulla pedana davanti alla camera: ogni prova misura insieme postura e angoli (camera) e carico e oscillazioni (pedana).</p>
+  <form class="vc-form" id="form" autocomplete="off">
+    <label class="grow">Persona <input id="person" list="people"><datalist id="people"></datalist></label>
+    <label>Anno di nascita <input id="birth" type="number" inputmode="numeric"></label>
+    <label>Altezza cm <input id="height" type="number" inputmode="numeric"></label>
+    <label class="grow">Note <input id="note" placeholder="Motivo della visita, fastidi, sport"></label>
+  </form>
+
+  <div class="vc-bays">
+    <section class="vc-bay" aria-labelledby="camTitle">
+      <div class="vc-head"><h2 id="camTitle">Camera, vista frontale</h2><span class="vc-state" id="camState">Non attiva</span></div>
+      <div class="vc-stage" id="stage"><canvas id="cv" width="1280" height="720"></canvas>
+        <div class="vc-ov" id="ov" hidden><b id="ovBig"></b><span id="ovSmall"></span></div>
+      </div>
+      <div class="vc-row"><label>Camera <select id="camSel"><option value="">Scegli…</option></select></label><button type="button" id="camBtn">Accendi la camera</button></div>
+      <p class="vc-tip">Camera davanti alla persona, all’altezza del bacino, a 2,5–3 metri: tutto il corpo nell’inquadratura, piedi compresi.</p>
+    </section>
+    <section class="vc-bay" aria-labelledby="boardTitle">
+      <div class="vc-head"><h2 id="boardTitle">Pedana</h2><span class="vc-state" id="boardState">Non collegata</span></div>
+      <div class="vc-plate"><canvas id="plate" width="640" height="420"></canvas><div class="vc-weight" id="weight">– kg</div></div>
+      <div class="vc-row">
+        <button type="button" id="boardBtn">Collega la pedana</button>
+        <button type="button" id="tareBtn" disabled>Azzera a vuoto</button>
+        <button type="button" id="rotBtn" aria-pressed="false" disabled>Pedana girata</button>
+      </div>
+      <div class="vc-row">
+        <label>Distanza tra i piedi cm <input id="stance" type="number" value="20" min="5" max="40"></label>
+        <label>Lunghezza piede cm <input id="foot" type="number" value="26" min="18" max="34"></label>
+      </div>
+      <p class="vc-tip" id="boardInfo">Pedana accesa e abbinata al computer (Chrome o Edge). A pedana vuota premi “Azzera a vuoto”, poi fai salire la persona con i piedi centrati.</p>
+    </section>
+  </div>
+
+  <section class="vc-tests">
+    <div class="vc-tests-head"><h2>Prove</h2>
+      <div class="vc-actions">
+        <button type="button" id="simBtn">Prova con una persona simulata</button>
+        <button type="button" id="stopBtn" hidden>Ferma</button>
+        <button type="button" id="runBtn" class="primary">Avvia il percorso</button>
+      </div></div>
+    <div id="testList"></div>
+    <div class="vc-save"><span class="vc-msg" id="msg" aria-live="polite"></span><button type="button" id="saveBtn" class="primary" disabled>Salva e apri il referto</button></div>
+  </section>
+</main>
+
+<main id="report" class="page" hidden></main>
+<main id="archivio" class="page" hidden></main>
+
+<main id="guida" class="page guide" hidden>
+  <h1>Guida alla valutazione completa</h1>
+  <h2>Preparazione</h2>
+  <ul>
+    <li>Pedana su un pavimento rigido e in piano, accesa e abbinata al computer. A pedana vuota premi “Azzera a vuoto”.</li>
+    <li>Camera davanti alla persona, all’altezza del bacino, a 2,5–3 metri, ben dritta: deve vedere tutto il corpo, piedi compresi. Luce davanti alla persona, sfondo libero.</li>
+    <li>Persona a piedi nudi o in calze, abiti aderenti, piedi centrati sulla pedana alla distanza indicata, braccia lungo i fianchi.</li>
+    <li>Scrivi l’altezza: serve per trasformare in centimetri gli spostamenti visti dalla camera.</li>
+  </ul>
+  <h2>Le prove</h2>
+  <ul>
+    <li><b>In piedi, occhi aperti e chiusi (30 s):</b> allineamento di testa, spalle, bacino, busto e ginocchia; carico tra destra e sinistra e tra avampiede e retropiede; oscillazioni del centro di pressione e rapporto tra occhi chiusi e aperti (Romberg).</li>
+    <li><b>Braccia:</b> elevazione laterale con entrambe le braccia, poi una per volta. Angolo massimo per lato, compensi del busto e della spalla, spostamento del carico durante il movimento.</li>
+    <li><b>Su un piede (20 s per lato):</b> oscillazioni sulla pedana, calo del bacino dal lato sollevato, inclinazione del busto, appoggi del piede.</li>
+    <li><b>Squat su una gamba (3 ripetizioni per lato):</b> profondità, ginocchio verso l’interno, calo del bacino, inclinazione del busto e controllo sulla pedana.</li>
+  </ul>
+  <h2>Limiti</h2>
+  <p>Gli angoli sono misurati sull’immagine frontale: una camera storta o una persona ruotata cambia i valori di qualche grado. Il bacino è stimato dalla posizione delle anche, non dai reperi ossei. I valori di riferimento sono indicativi: vanno letti insieme alla visita e ripetuti nel tempo con le stesse condizioni.</p>
+</main>
+
+<script type="module" src="suitebar.js"></script>
+<script type="module" src="valutazione-app.js"></script>
+</body>
+</html>
