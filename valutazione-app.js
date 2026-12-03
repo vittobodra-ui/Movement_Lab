@@ -28,6 +28,22 @@ const msg = (t, warn = false) => { $('msg').textContent = t; $('msg').classList.
 const cv = $('cv'), c = cv.getContext('2d');
 const video = document.createElement('video'); video.muted = true; video.playsInline = true;
 let stream = null, pose = null, lastTs = 0, aspect = 16 / 9, lastPose = null, simPose = null;
+// Camera girata (per esempio appoggiata in verticale) o specchiata: l'immagine si raddrizza prima dell'analisi.
+let rot = Number(ls.get('vc_rot_cam', '0')) || 0, flip = ls.get('vc_flip', '0') === '1';
+const frameCv = document.createElement('canvas'), fc = frameCv.getContext('2d');
+function setAspect() { const w = video.videoWidth || 16, h = video.videoHeight || 9; aspect = rot % 180 ? h / w : w / h; }
+// Fotogramma raddrizzato (al massimo 960 px sul lato lungo: basta al riconoscimento ed è più veloce)
+function uprightFrame() {
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw || !vh) return null;
+  if (!rot && !flip) return video;
+  const k = Math.min(1, 960 / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
+  const W = rot % 180 ? h : w, H = rot % 180 ? w : h;
+  if (frameCv.width !== W || frameCv.height !== H) { frameCv.width = W; frameCv.height = H; }
+  fc.save(); fc.setTransform(1, 0, 0, 1, 0, 0); fc.translate(W / 2, H / 2); fc.rotate((rot * Math.PI) / 180); if (flip) fc.scale(-1, 1);
+  fc.drawImage(video, -w / 2, -h / 2, w, h); fc.restore();
+  return frameCv;
+}
+let upright = null;
 async function listCams() {
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
@@ -46,7 +62,7 @@ async function cameraOn() {
     const v = { width: { ideal: 1280 }, height: { ideal: 720 } }; if (id) v.deviceId = { exact: id };
     stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
     video.srcObject = stream; await video.play();
-    aspect = video.videoWidth / video.videoHeight || 16 / 9;
+    setAspect();
     $('camState').textContent = 'Carico il riconoscimento del corpo…';
     pose ??= await createPose('full');
     $('camState').textContent = 'Attiva'; $('camBtn').textContent = 'Spegni la camera';
@@ -60,7 +76,8 @@ function detect() {
   if (simulated) { lastPose = simPose ? synthPose(simPose(), aspect) : null; return lastPose; }
   if (!stream || !pose || video.readyState < 2) return null;
   let ts = performance.now(); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
-  try { lastPose = pose.detect(video, ts); } catch { lastPose = null; }
+  upright = uprightFrame(); if (!upright) return null;
+  try { lastPose = pose.detect(upright, ts); } catch { lastPose = null; }
   return lastPose;
 }
 
@@ -105,7 +122,7 @@ function drawStage() {
   c.fillStyle = '#081320'; c.fillRect(0, 0, W, H);
   let vr = { x: 0, y: 0, w: W, h: H };
   if (aspect > W / H) { const h = W / aspect; vr = { x: 0, y: (H - h) / 2, w: W, h }; } else { const w = H * aspect; vr = { x: (W - w) / 2, y: 0, w, h: H }; }
-  if (stream && video.readyState >= 2 && !simulated) { c.drawImage(video, vr.x, vr.y, vr.w, vr.h); c.fillStyle = 'rgba(8,19,32,0.35)'; c.fillRect(0, 0, W, H); }
+  if (stream && video.readyState >= 2 && !simulated) { c.drawImage(upright ?? uprightFrame() ?? video, vr.x, vr.y, vr.w, vr.h); c.fillStyle = 'rgba(8,19,32,0.35)'; c.fillRect(0, 0, W, H); }
   const L = lastPose;
   if (!L) { if (!cameraReady()) { c.fillStyle = '#8fa3bf'; c.font = '600 26px Bahnschrift, Segoe UI, sans-serif'; c.textAlign = 'center'; c.fillText(simulated ? '' : 'Accendi la camera', W / 2, H / 2); } return; }
   const P = L.map((p) => ({ x: vr.x + p.x * vr.w, y: vr.y + p.y * vr.h, v: p.visibility ?? 1 }));
@@ -253,7 +270,7 @@ async function runTest(K) {
       : K.kind === 'arms' ? analyzeArms(frames, K.arms, base)
       : K.kind === 'single' ? analyzeSingle(frames, K.stance, base)
       : analyzeSquat1(frames, K.stance, base);
-    if (K.id === 'eo' && lmKeep.length) res.pose = averagePose(lmKeep);
+    if (K.id === 'eo' && lmKeep.length) { res.pose = averagePose(lmKeep); res.aspect = aspect; }
   }
   if (samples.length > 50) {
     const m = analyzeTrial(samples, { placement: placement(), singleLeg: !!K.stance });
@@ -299,6 +316,9 @@ async function save() {
 /* ---------- comandi ---------- */
 $('camBtn').onclick = () => (stream ? (stopCamera(), refresh()) : cameraOn());
 $('camSel').onchange = () => { if (stream) cameraOn(); };
+$('camRot').value = String(rot); $('camFlip').checked = flip;
+$('camRot').onchange = () => { rot = Number($('camRot').value) || 0; ls.set('vc_rot_cam', String(rot)); setAspect(); lastPose = null; };
+$('camFlip').onchange = () => { flip = $('camFlip').checked; ls.set('vc_flip', flip ? '1' : '0'); lastPose = null; };
 $('boardBtn').onclick = () => { simulated = false; connectBoard(); };
 $('tareBtn').onclick = () => tare();
 $('rotBtn').onclick = () => { rotated = !rotated; ls.set('vc_rot', rotated ? '1' : '0'); $('rotBtn').setAttribute('aria-pressed', String(rotated)); tared = false; boardState(); $('boardInfo').textContent = 'Verso cambiato: azzera di nuovo a pedana vuota.'; };

@@ -113,7 +113,7 @@ const COLS = { L: '#2f5fd0', R: '#d0692f', ink: '#10243a', mute: '#8796a8', line
 function postureFigure(d) {
   const P = d.tests.eo?.pose, C = d.tests.eo?.cam;
   if (!P) return '';
-  const pts = P.map((p) => ({ x: p.x * 16 / 9, y: p.y }));
+  const ar = d.tests.eo?.aspect ?? 16 / 9, pts = P.map((p) => ({ x: p.x * ar, y: p.y }));
   const ys = [0, 27, 28].map((i) => pts[i].y), xs = pts.filter((_, i) => [11, 12, 23, 24, 27, 28, 0].includes(i)).map((p) => p.x);
   const top = Math.min(...ys) - 0.08, bot = Math.max(...ys) + 0.05, cx = (Math.min(...xs) + Math.max(...xs)) / 2, h = bot - top;
   const W = 300, H = 440, s = H / h, X = (x) => W / 2 + (x - cx) * s, Y = (y) => (y - top) * s;

@@ -30,7 +30,9 @@
         <div class="vc-ov" id="ov" hidden><b id="ovBig"></b><span id="ovSmall"></span></div>
       </div>
       <div class="vc-row"><label>Camera <select id="camSel"><option value="">Scegli…</option></select></label><button type="button" id="camBtn">Accendi la camera</button></div>
-      <p class="vc-tip">Camera davanti alla persona, all’altezza del bacino, a 2,5–3 metri: tutto il corpo nell’inquadratura, piedi compresi.</p>
+      <div class="vc-row"><label>Gira l’immagine <select id="camRot"><option value="0">Dritta</option><option value="90">90° a destra</option><option value="180">Sottosopra</option><option value="270">90° a sinistra</option></select></label>
+        <label class="check"><input type="checkbox" id="camFlip"> Specchia</label></div>
+      <p class="vc-tip">Camera davanti alla persona, all’altezza del bacino, a 2,5–3 metri: tutto il corpo nell’inquadratura, piedi compresi. Se la metti in verticale, gira l’immagine finché la persona appare dritta. “Specchia” solo se la camera mostra la destra della persona a destra.</p>
     </section>
     <section class="vc-bay" aria-labelledby="boardTitle">
       <div class="vc-head"><h2 id="boardTitle">Pedana</h2><span class="vc-state" id="boardState">Non collegata</span></div>
