@@ -183,7 +183,8 @@ async function renderClients() {
   root.innerHTML = `<div class="wide"><header class="rep-head"><h1>Clienti</h1><div class="rep-actions no-print"><label>Cerca <input id="clientSearch" type="search" autocomplete="off"></label></div></header>
     ${clients.length ? `<div class="tablewrap"><table class="metrics" id="clientTable"><thead><tr><th>Nome</th><th class="n">Nascita</th><th class="n">Altezza</th><th class="n">Corsa</th><th class="n">Accosciate e braccia</th><th class="n">Stabilometria</th><th class="n">Ultima analisi</th><th class="n">Asimmetrie</th></tr></thead><tbody>${clients.map(rowOf).join('')}</tbody></table></div>
       <p class="fine">La colonna Asimmetrie conta le segnalazioni nell’ultima analisi di ciascun programma.</p>` : '<p class="empty">Non ci sono ancora clienti. Scrivi un nome nella <a href="#home">pagina principale</a> e fai la prima analisi.</p>'}
-    ${unnamed.length ? `<h2 class="sub">Analisi senza nome</h2><ul class="plain">${unnamed.map((a) => `<li><a href="${reportHref(a)}">${MODULE_NAMES[a.mod]}, ${dayTime(a.at)}</a>${isSim(a) ? ' <span class="u">simulazione</span>' : ''}</li>`).join('')}</ul>` : ''}</div>`;
+    ${unnamed.length ? `<h2 class="sub">Analisi senza nome</h2><ul class="plain">${unnamed.map((a) => `<li><a href="${reportHref(a)}">${MODULE_NAMES[a.mod]}, ${dayTime(a.at)}</a>${isSim(a) ? ' <span class="u">simulazione</span>' : ''}</li>`).join('')}</ul>${manageHtml(unnamed, 'Assegna le analisi senza nome')}` : ''}</div>`;
+  bindManage(root, unnamed, () => renderClients());
   const search = root.querySelector('#clientSearch');
   if (search) search.oninput = () => { const q = normName(search.value); root.querySelectorAll('#clientTable tbody tr').forEach((r) => { r.hidden = q && !r.dataset.name.includes(q); }); };
 }

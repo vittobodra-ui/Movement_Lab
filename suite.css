@@ -116,3 +116,5 @@ table.metrics tbody tr:first-child th, table.metrics tbody tr:first-child td { b
 .unico-part + .unico-part { break-before: page; }
 .unico-title { border-bottom: 1.5px solid var(--ink); padding-bottom: .2rem; }
 @media print { .unico-part:first-of-type { break-before: auto; } }
+.mg-assign { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; }
+@media (max-width: 700px) { .mg-assign { grid-template-columns: minmax(0, 1fr); } }

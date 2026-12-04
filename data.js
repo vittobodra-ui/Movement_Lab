@@ -35,6 +35,17 @@ const putMany = (mod, docs) => tx(mod, DEF[mod].main, 'readwrite', (o) => { for 
 // (sono legate all'id del set, che non cambia).
 export const saveAnalysisDoc = (mod, doc) => putMany(mod, [doc]);
 export const deleteAnalysisDoc = (mod, id) => tx(mod, DEF[mod].main, 'readwrite', (o) => o.delete(id));
+// Assegna analisi già fatte a un altro cliente (anche nuovo, che viene creato).
+export async function assignAnalyses(list, name, { birth = '', height = '' } = {}) {
+  const clean = cleanName(name); if (!clean) throw new Error('Scrivi il nome del cliente');
+  for (const a of list) {
+    const doc = await tx(a.mod, DEF[a.mod].main, 'readonly', (o) => o.get(a.id)); if (!doc) continue;
+    setPerson(a.mod, doc, clean);
+    await putMany(a.mod, [doc]);
+  }
+  await saveClient({ name: clean, birth, height });
+  return clean;
+}
 export const getAnalysisDoc = (mod, id) => tx(mod, DEF[mod].main, 'readonly', (o) => o.get(id));
 export const normName = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('it');
 export const cleanName = (s) => String(s ?? '').trim().replace(/\s+/g, ' ');

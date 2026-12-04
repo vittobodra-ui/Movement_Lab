@@ -1,5 +1,5 @@
 // Scheda del cliente: unire e dividere le analisi, e report unico di più analisi (anche di programmi diversi).
-import { MODULE_NAMES, saveAnalysisDoc, deleteAnalysisDoc, getAnalysisDoc } from './data.js';
+import { MODULE_NAMES, saveAnalysisDoc, deleteAnalysisDoc, getAnalysisDoc, assignAnalyses, clientNames } from './data.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dayTime = (ms) => new Date(ms).toLocaleString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -57,14 +57,14 @@ export async function splitAnalysis(a, keys, takenIds) {
 }
 
 /* ---------- pannello nella scheda ---------- */
-export function manageHtml(list) {
+export function manageHtml(list, title = 'Unisci, dividi, assegna, report unico') {
   if (!list.length) return '';
-  return `<section class="sheet-sec no-print manage" id="manage"><h2>Unisci, dividi, report unico</h2>
-    <p class="fine">Spunta le analisi. <b>Report unico</b>: un solo PDF con i report scelti, anche di programmi diversi. <b>Unisci</b>: più analisi dello stesso programma diventano una. <b>Dividi</b>: sposti alcune prove di un’analisi in una nuova.</p>
+  return `<section class="sheet-sec no-print manage" id="manage"><h2>${esc(title)}</h2>
+    <p class="fine">Spunta le analisi. <b>Report unico</b>: un solo PDF con i report scelti, anche di programmi diversi. <b>Unisci</b>: più analisi dello stesso programma diventano una. <b>Dividi</b>: sposti alcune prove di un’analisi in una nuova. <b>Assegna a un cliente</b>: sposti le analisi a un altro cliente, anche nuovo.</p>
     <div class="tablewrap"><table class="metrics"><thead><tr><th></th><th>Data</th><th>Programma</th><th>Prove</th></tr></thead><tbody>
     ${list.map((a) => `<tr><td><input type="checkbox" class="mg-pick" data-k="${a.mod}:${a.id}" aria-label="Scegli ${esc(MODULE_NAMES[a.mod])} del ${dayTime(a.at)}"></td><td class="nowrap">${dayTime(a.at)}</td><td>${esc(MODULE_NAMES[a.mod])}</td><td class="fine">${unitsOf(a.mod, a.doc).map((u) => esc(u.label)).join(' · ')}</td></tr>`).join('')}
     </tbody></table></div>
-    <div class="rep-actions mg-actions"><button type="button" id="mgReport" class="primary" disabled>Report unico</button><button type="button" id="mgMerge" disabled>Unisci</button><button type="button" id="mgSplit" disabled>Dividi</button><span class="fine" id="mgMsg" aria-live="polite"></span></div>
+    <div class="rep-actions mg-actions"><button type="button" id="mgReport" class="primary" disabled>Report unico</button><button type="button" id="mgMerge" disabled>Unisci</button><button type="button" id="mgSplit" disabled>Dividi</button><button type="button" id="mgAssign" disabled>Assegna a un cliente</button><span class="fine" id="mgMsg" aria-live="polite"></span></div>
     <div id="mgSplitBox"></div></section>`;
 }
 export function bindManage(root, list, reload) {
@@ -74,6 +74,7 @@ export function bindManage(root, list, reload) {
   const upd = () => {
     const c = chosen(), same = c.length >= 2 && c.every((a) => a.mod === c[0].mod);
     box.querySelector('#mgReport').disabled = c.length < 1;
+    box.querySelector('#mgAssign').disabled = c.length < 1;
     box.querySelector('#mgMerge').disabled = !same;
     box.querySelector('#mgSplit').disabled = !(c.length === 1 && unitsOf(c[0].mod, c[0].doc).length >= 2 && c[0].mod !== 'bici');
     box.querySelector('#mgReport').textContent = c.length > 1 ? `Report unico (${c.length})` : 'Report unico';
@@ -81,11 +82,24 @@ export function bindManage(root, list, reload) {
     box.querySelector('#mgSplitBox').innerHTML = '';
   };
   box.querySelectorAll('.mg-pick').forEach((x) => { x.onchange = upd; });
+  box.querySelector('#mgAssign').onclick = async () => {
+    const c = chosen(), names = await clientNames().catch(() => []);
+    box.querySelector('#mgSplitBox').innerHTML = `<form class="mg-split" id="mgAssignForm" autocomplete="off"><p><b>A quale cliente assegno ${c.length === 1 ? 'l’analisi' : `le ${c.length} analisi`}?</b> Scrivi un nome nuovo per creare il cliente.</p>
+      <div class="mg-assign"><label>Nome e cognome <input id="mgName" list="mgNames" required></label><datalist id="mgNames">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+      <label>Anno di nascita <input id="mgBirth" type="number" inputmode="numeric"></label><label>Altezza cm <input id="mgHeight" type="number" inputmode="numeric"></label></div>
+      <div class="rep-actions"><button class="primary">Assegna</button></div></form>`;
+    const f = box.querySelector('#mgAssignForm'); f.querySelector('#mgName').focus();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      try { const n = await assignAnalyses(c, f.querySelector('#mgName').value, { birth: f.querySelector('#mgBirth').value, height: f.querySelector('#mgHeight').value }); location.hash = `#cliente/${encodeURIComponent(n)}`; }
+      catch (err) { msg(err.message); }
+    };
+  };
   box.querySelector('#mgReport').onclick = () => { const c = chosen().sort((a, b) => a.at - b.at); location.hash = `#unico/${c.map((a) => `${a.mod}:${a.id}`).join(',')}`; };
   box.querySelector('#mgMerge').onclick = async (e) => {
     const c = chosen(), b = e.currentTarget;
     if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = `Conferma: unisci ${c.length} analisi`; msg('Le analisi diventano una sola, con la data della più vecchia.'); return; }
-    try { const r = await mergeAnalyses(c); await reload(); const m = document.querySelector('#mgMsg'); if (m) m.textContent = r.replaced.length ? `Unite. Prove presenti due volte, tenuta la più recente: ${r.replaced.join(', ')}.` : 'Analisi unite.'; }
+    try { const r = await mergeAnalyses(c); await reload(); const m = root.querySelector('#mgMsg'); if (m) m.textContent = r.replaced.length ? `Unite. Prove presenti due volte, tenuta la più recente: ${r.replaced.join(', ')}.` : 'Analisi unite.'; }
     catch (err) { msg(`Non riuscito: ${err.message}`); }
   };
   box.querySelector('#mgSplit').onclick = () => {
@@ -93,7 +107,7 @@ export function bindManage(root, list, reload) {
     box.querySelector('#mgSplitBox').innerHTML = `<div class="mg-split"><p><b>Quali prove sposto in una nuova analisi?</b></p>${units.map((u) => `<label class="mg-unit"><input type="checkbox" value="${esc(u.key)}"> ${esc(u.label)}</label>`).join('')}
       <div class="rep-actions"><button type="button" id="mgDoSplit" class="primary">Sposta in una nuova analisi</button><button type="button" id="mgEach">Una analisi per ogni prova</button></div></div>`;
     const go = async (keysList) => {
-      try { const taken = new Set(list.filter((x) => x.mod === a.mod).map((x) => x.id)); let cur = { ...a }; for (const keys of keysList) await splitAnalysis(cur, keys, taken); await reload(); const m = document.querySelector('#mgMsg'); if (m) m.textContent = 'Analisi divisa.'; }
+      try { const taken = new Set(list.filter((x) => x.mod === a.mod).map((x) => x.id)); let cur = { ...a }; for (const keys of keysList) await splitAnalysis(cur, keys, taken); await reload(); const m = root.querySelector('#mgMsg'); if (m) m.textContent = 'Analisi divisa.'; }
       catch (err) { msg(err.message); }
     };
     box.querySelector('#mgDoSplit').onclick = () => go([[...box.querySelectorAll('.mg-unit input:checked')].map((x) => x.value)]);
@@ -102,7 +116,7 @@ export function bindManage(root, list, reload) {
       try {
         const taken = new Set(list.filter((x) => x.mod === a.mod).map((x) => x.id));
         for (;;) { const d = await getAnalysisDoc(a.mod, a.id), u = unitsOf(a.mod, d); if (u.length < 2) break; await splitAnalysis(a, [u.at(-1).key], taken); }
-        await reload(); const m = document.querySelector('#mgMsg'); if (m) m.textContent = 'Una analisi per ogni prova.';
+        await reload(); const m = root.querySelector('#mgMsg'); if (m) m.textContent = 'Una analisi per ogni prova.';
       } catch (err) { msg(err.message); }
     };
   };
