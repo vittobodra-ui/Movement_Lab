@@ -104,3 +104,15 @@ table.metrics tbody tr:first-child th, table.metrics tbody tr:first-child td { b
   a { text-decoration: none; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* scheda cliente: unisci, dividi, report unico */
+.manage table td:first-child { width: 2.4rem; }
+.manage input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; }
+.mg-actions { align-items: center; margin-top: .6rem; }
+.mg-split { border: 1px solid var(--line); background: var(--panel); padding: .6rem .9rem; margin-top: .6rem; }
+.mg-unit { display: flex !important; align-items: center; gap: .4rem; margin: .25rem 0; color: var(--ink); }
+.mg-unit input { width: auto; min-height: 0; }
+.unico-part { margin-top: 1.6rem; }
+.unico-part + .unico-part { break-before: page; }
+.unico-title { border-bottom: 1.5px solid var(--ink); padding-bottom: .2rem; }
+@media print { .unico-part:first-of-type { break-before: auto; } }

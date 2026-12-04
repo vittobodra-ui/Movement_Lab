@@ -31,6 +31,11 @@ async function tx(mod, store, mode, fn) {
 const readAll = (mod) => tx(mod, DEF[mod].main, 'readonly', (o) => o.getAll());
 const putMany = (mod, docs) => tx(mod, DEF[mod].main, 'readwrite', (o) => { for (const d of docs) o.put(d); });
 
+// Per unire o dividere le analisi dalla scheda del cliente. Le immagini dei set di Movimento restano dove sono
+// (sono legate all'id del set, che non cambia).
+export const saveAnalysisDoc = (mod, doc) => putMany(mod, [doc]);
+export const deleteAnalysisDoc = (mod, id) => tx(mod, DEF[mod].main, 'readwrite', (o) => o.delete(id));
+export const getAnalysisDoc = (mod, id) => tx(mod, DEF[mod].main, 'readonly', (o) => o.get(id));
 export const normName = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('it');
 export const cleanName = (s) => String(s ?? '').trim().replace(/\s+/g, ' ');
 export const personOf = (mod, doc) => (mod === 'stabilometria' ? doc.client?.name : doc.person) ?? '';

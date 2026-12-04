@@ -2,6 +2,7 @@
 import { LAB } from './suitebar.js';
 import { allAnalyses, clientList, unnamedAnalyses, normName, cleanName, getClient, exportAll, importAny, renameClient, deleteClient, MODULE_NAMES } from './data.js';
 import * as A from './asym.js';
+import { manageHtml, bindManage, renderUnico } from './manage.js';
 import { WHEEL_DEFAULTS, WHEEL_LIMIT_INFO, wheelLimits, saveWheelLimits } from './corsa-ruota.js';
 
 const $ = (id) => document.getElementById(id);
@@ -270,6 +271,7 @@ async function renderSheet(rawName) {
       <button id="deleteBtn" class="quiet">Elimina tutti i dati del cliente</button>
     </div>
     <header class="rep-head"><div><div class="studio-line">${esc(LAB.studio())}</div><h1>${esc(c.name)}</h1><p>${facts ? `${facts}. ` : ''}Scheda stampata il ${day(Date.now())}.</p></div></header>
+    ${manageHtml(c.analyses)}
     ${c.analyses.length ? A.sectionHtml(flags, usedKeys, { title: 'Asimmetrie nelle ultime analisi', emptyText: 'Nessuna differenza oltre le soglie nell’ultima analisi di ciascun programma.' }) : ''}
     ${byMod('corsa').length ? corsaTable(byMod('corsa')) : ''}
     ${byMod('movimento').length ? movimentoTable(byMod('movimento')) : ''}
@@ -279,6 +281,7 @@ async function renderSheet(rawName) {
     ${c.analyses.length ? '<p class="fine disclaimer">Stime da video 2D e da pedana con 4 sensori, utili per seguire la stessa persona nel tempo con lo stesso protocollo. Non sono misure di laboratorio e non costituiscono una diagnosi. Ogni data apre il report completo.</p>' : '<p class="empty">Nessuna analisi salvata per questo cliente.</p>'}
   </div>`;
   root.querySelector('#printSheet').onclick = () => print();
+  bindManage(root, c.analyses, () => renderSheet(rawName));
   root.querySelector('#useClient').onclick = () => { LAB.setClient({ name: c.name, birth: c.birth, height: c.height }); renderSheet(rawName); };
   root.querySelector('#renameBtn').onclick = (e) => { e.currentTarget.hidden = true; const f = root.querySelector('#renameForm'); f.hidden = false; root.querySelector('#renameInput').select(); };
   root.querySelector('#renameForm').onsubmit = async (e) => {
@@ -298,7 +301,7 @@ async function renderSheet(rawName) {
 }
 
 /* ---------- navigazione ---------- */
-const PAGES = ['home', 'clienti', 'cliente', 'aiuto'];
+const PAGES = ['home', 'clienti', 'cliente', 'unico', 'aiuto'];
 async function route() {
   const [page, arg] = (location.hash.slice(1) || 'home').split('/');
   const anchor = page === 'backup' || page === 'soglie' ? page : null;
@@ -309,6 +312,7 @@ async function route() {
   if (show === 'home') await renderHome();
   if (show === 'clienti') await renderClients();
   if (show === 'cliente') await renderSheet(arg);
+  if (show === 'unico') await renderUnico($('unico'), arg, { studio: LAB.studio() });
   if (anchor) $(anchor).scrollIntoView(); else scrollTo(0, 0);
 }
 bindHome();
