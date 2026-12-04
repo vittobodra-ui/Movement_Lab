@@ -24,7 +24,7 @@ button.stop { width: 100%; border-color: var(--alert); color: var(--alert); font
 .vc-full { position: absolute; right: 8px; bottom: 8px; min-height: 34px; padding: .25rem .7rem; background: rgba(8, 19, 32, .7); color: #fff; border-color: rgba(255, 255, 255, .6); font-size: .85rem; }
 .vc-full:hover:not(:disabled) { background: rgba(8, 19, 32, .9); }
 .vc-under { display: grid; grid-template-columns: minmax(150px, 230px) minmax(0, 1fr); gap: 16px; align-items: center; margin-top: .6rem; }
-.vc-plate { aspect-ratio: 640 / 420; background: var(--plate); border-radius: 6px; }
+.vc-plate { aspect-ratio: 960 / 630; background: var(--plate); border-radius: 6px; }
 .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: color-mix(in srgb, #081320 84%, transparent); color: #fff; padding: 1rem; }
 #ovBig { font-size: clamp(2.2rem, 7vw, 5.6rem); font-weight: 700; line-height: 1.05; }
 #ovSmall { font-size: 1.15rem; margin-top: .4rem; max-width: 46ch; }
@@ -53,9 +53,11 @@ button.stop { width: 100%; border-color: var(--alert); color: var(--alert); font
 .vc-msg.warn { color: var(--alert); font-weight: 600; }
 
 /* schermo intero: vista dal vivo grande, pedana e carichi a lato */
-.center:fullscreen { background: #081320; color: #eef3f7; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: center; --ink: #eef3f7; --ink2: #a7b8c7; --plate: #1d3044; }
+.center:fullscreen { background: #081320; color: #eef3f7; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; align-items: center; --ink: #eef3f7; --ink2: #a7b8c7; --plate: #1d3044; }
 .center:fullscreen .vc-stage { aspect-ratio: auto; height: calc(100vh - 32px); }
-.center:fullscreen .vc-under { grid-template-columns: 1fr; margin: 0; }
+.center:fullscreen .vc-under { grid-template-columns: 1fr; margin: 0; gap: 20px; }
+.center:fullscreen .vc-plate { width: 100%; max-height: calc(100vh - 230px); aspect-ratio: 960 / 630; margin: 0 auto; }
+.center:fullscreen .barlab { font-size: 1.05rem; } .center:fullscreen .barlab b { font-size: 1.5rem; } .center:fullscreen .track { height: 24px; }
 .center:fullscreen .bars { grid-template-columns: 1fr; }
 .center:fullscreen .bars .stat { grid-row: auto; }
 .center:fullscreen .stat b { font-size: 3.4rem; }

@@ -157,13 +157,13 @@ function drawPlate() {
   for (const [x, col] of [[pl.xL, '#2a78d6'], [pl.xR, '#eb6834']]) {
     pc.strokeStyle = col; pc.lineWidth = 2; pc.beginPath(); pc.ellipse(cx + x * s, cy - ((pl.yHeel + pl.yFore) / 2) * s, 26 * s * 1.6, (pl.footLen * s) / 2, 0, 0, Math.PI * 2); pc.stroke();
   }
-  pc.fillStyle = '#7d8c9c'; pc.font = '600 22px Bahnschrift, Segoe UI, sans-serif'; pc.textAlign = 'center';
+  pc.fillStyle = '#7d8c9c'; pc.font = '600 28px Bahnschrift, Segoe UI, sans-serif'; pc.textAlign = 'center';
   pc.fillText('S', cx + pl.xL * s, cy + (BOARD_D * s) / 2 - 8); pc.fillText('D', cx + pl.xR * s, cy + (BOARD_D * s) / 2 - 8); pc.fillText('davanti', cx, cy - (BOARD_D * s) / 2 + 18);
   const k = lastSample && copOf(lastSample);
   if (k && k.total > 8) {
     trail.push({ x: k.x, y: k.y }); if (trail.length > 160) trail.shift();
-    pc.strokeStyle = 'rgba(214,150,0,0.55)'; pc.lineWidth = 3; pc.beginPath(); trail.forEach((p, i) => (i ? pc.lineTo(cx + p.x * s, cy - p.y * s) : pc.moveTo(cx + p.x * s, cy - p.y * s))); pc.stroke();
-    pc.fillStyle = '#d69600'; pc.beginPath(); pc.arc(cx + k.x * s, cy - k.y * s, 12, 0, Math.PI * 2); pc.fill();
+    pc.strokeStyle = 'rgba(214,150,0,0.55)'; pc.lineWidth = 4; pc.beginPath(); trail.forEach((p, i) => (i ? pc.lineTo(cx + p.x * s, cy - p.y * s) : pc.moveTo(cx + p.x * s, cy - p.y * s))); pc.stroke();
+    pc.fillStyle = '#d69600'; pc.beginPath(); pc.arc(cx + k.x * s, cy - k.y * s, 16, 0, Math.PI * 2); pc.fill();
     const left = Math.max(0, Math.min(100, ((pl.xR - k.x) / (pl.xR - pl.xL)) * 100));
     const rear = Math.max(0, Math.min(100, ((pl.yFore - k.y) / (pl.yFore - pl.yHeel)) * 100));
     liveBars(k.total, left, rear);
