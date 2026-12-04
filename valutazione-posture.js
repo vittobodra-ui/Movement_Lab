@@ -155,6 +155,39 @@ export function analyzeSquat1(F, stance, base = null) {
   };
 }
 
+/* ---------- squat a due gambe e overhead squat ---------- */
+// Vista frontale: profondità, ginocchia verso l'interno per lato, bacino e busto al punto più basso,
+// spostamento laterale del bacino; nell'overhead squat anche le braccia che scendono.
+export function analyzeSquat2(F, base = null, overhead = false) {
+  F = F.filter(Boolean);
+  const legs = F.filter((f) => f.legs);
+  if (legs.length < 10) return null;
+  const pelvis0 = base?.pelvis ?? 0, trunk0 = base?.trunk ?? 0;
+  const hipY = legs.map((f) => f.hip.y), top = quantile(hipY, 0.05), legLen = median(legs.map((f) => f.legLen)) || 0.4;
+  const depth = legs.map((f) => (f.hip.y - top) / legLen);
+  const dMax = quantile(depth, 0.97);
+  let reps = 0, down = false;
+  depth.forEach((d) => { if (!down && d > Math.max(0.05, dMax * 0.7)) { down = true; reps++; } else if (down && d < dMax * 0.3) down = false; });
+  const up = legs.filter((_, i) => depth[i] < dMax * 0.15), deep = legs.filter((_, i) => depth[i] > dMax * 0.75);
+  const shW = median(legs.map((f) => f.shW)) || 0.1;
+  const x0 = median(up.map((f) => f.hip.x - f.ankle.x)) ?? 0;
+  const knee = (k) => { const v0 = median(up.map((f) => f[`knee${k}`])) ?? 0; return deep.length ? quantile(deep.map((f) => f[`knee${k}`] - v0), 0.9) : null; };
+  const r = {
+    reps, depth: dMax * 100,
+    valgusL: knee('L'), valgusR: knee('R'),
+    pelvis: deep.length ? median(deep.map((f) => f.pelvis - pelvis0)) : null,
+    trunk: deep.length ? median(deep.map((f) => f.trunk - trunk0)) : null,
+    hipShift: deep.length ? (median(deep.map((f) => f.hip.x - f.ankle.x - x0)) / shW) * 100 : null,
+  };
+  if (overhead) {
+    for (const k of ['L', 'R']) {
+      const top = median(up.map((f) => f[`arm${k}`])), low = deep.length ? quantile(deep.map((f) => f[`arm${k}`]), 0.1) : null;
+      r[`armTop${k}`] = top; r[`armDrop${k}`] = top != null && low != null ? Math.max(0, top - low) : null;
+    }
+  }
+  return r;
+}
+
 /* ---------- pedana durante i movimenti ---------- */
 // Spostamento del centro di pressione rispetto al primo secondo: massimo laterale e antero-posteriore (mm)
 export function copShift(series) {
@@ -199,7 +232,7 @@ export function synthPose(p = {}, aspect = 16 / 9) {
     const L = s > 0, hip = P[L ? 23 : 24], k = L ? 'L' : 'R';
     const free = st && st !== k, lift = (p.lift?.[k] ?? 0) + (free ? 0.6 : 0);
     let ank = { x: cx + s * 0.065, y: 0.92 }, knee;
-    const valg = (L ? S.kneeL : S.kneeR) + (st === k ? (p.valgus ?? 0) : 0);
+    const valg = (L ? S.kneeL : S.kneeR) + (st === k ? (p.valgus ?? 0) : 0) + (p.valg?.[k] ?? 0);
     if (lift > 0) { knee = { x: hip.x + s * 0.015, y: hip.y + 0.215 * (1 - lift * 0.15) }; ank = { x: knee.x + s * 0.05 * lift, y: knee.y + 0.21 * (1 - lift * 0.9) }; }
     else {
       if (st === k) ank = { x: cx + s * 0.02, y: 0.92 };

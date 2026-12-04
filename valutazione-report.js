@@ -1,6 +1,6 @@
 // Valutazione completa: prove, archivio, valori di riferimento e referto stampabile.
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const fmt = (v, d = 0) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d }));
+export const fmt = (v, d = 0) => (v == null || !Number.isFinite(v) ? '–' : (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const fmtDate = (t) => new Date(t).toLocaleString('it-IT', { dateStyle: 'long', timeStyle: 'short' });
 const normName = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('it');
 const abs = Math.abs;
@@ -12,6 +12,8 @@ export const TESTS = [
   { id: 'abd', group: 'Arti superiori', name: 'Braccia di lato fino in alto', hint: '3 volte, lentamente', dur: 15, kind: 'arms', arms: 'both', voice: 'Alza le braccia di lato fino in alto e riabbassale, lentamente, tre volte', cue: 'Braccia di lato fino in alto, 3 volte, lentamente' },
   { id: 'armL', group: 'Arti superiori', name: 'Solo braccio sinistro', hint: '3 volte, lentamente', dur: 15, kind: 'arms', arms: 'L', voice: 'Solo il braccio sinistro, di lato fino in alto, tre volte', cue: 'Braccio sinistro di lato fino in alto, 3 volte' },
   { id: 'armR', group: 'Arti superiori', name: 'Solo braccio destro', hint: '3 volte, lentamente', dur: 15, kind: 'arms', arms: 'R', voice: 'Solo il braccio destro, di lato fino in alto, tre volte', cue: 'Braccio destro di lato fino in alto, 3 volte' },
+  { id: 'sq2', group: 'Squat', name: 'Squat', hint: '5 volte, piedi alla larghezza delle spalle, braccia avanti', dur: 25, kind: 'squat2', simScale: 2, voice: 'Squat: scendi e risali cinque volte, lentamente, braccia in avanti', cue: 'Scendi e risali 5 volte, lentamente' },
+  { id: 'ohs', group: 'Squat', name: 'Overhead squat', hint: '5 volte, braccia tese sopra la testa', dur: 25, kind: 'squat2', overhead: true, simScale: 2, voice: 'Braccia tese sopra la testa. Scendi e risali cinque volte, lentamente, senza far cadere le braccia', cue: 'Braccia sopra la testa: scendi e risali 5 volte' },
   { id: 'slL', group: 'Monopodalico', name: 'Equilibrio sul piede sinistro', hint: '20 s, mani sui fianchi', dur: 20, kind: 'single', stance: 'L', simScale: 2.4, voice: 'Mani sui fianchi. Alza il piede destro e resta sul sinistro', cue: 'Mani sui fianchi, resta sul piede sinistro' },
   { id: 'slR', group: 'Monopodalico', name: 'Equilibrio sul piede destro', hint: '20 s, mani sui fianchi', dur: 20, kind: 'single', stance: 'R', simScale: 2.4, voice: 'Mani sui fianchi. Alza il piede sinistro e resta sul destro', cue: 'Mani sui fianchi, resta sul piede destro' },
   { id: 'sqL', group: 'Monopodalico', name: 'Squat su una gamba, sinistra', hint: '3 volte, lentamente', dur: 15, kind: 'squat1', stance: 'L', simScale: 3, voice: 'Sul piede sinistro, scendi piegando il ginocchio e risali, tre volte, lentamente', cue: 'Sul piede sinistro: scendi e risali, 3 volte' },
@@ -48,17 +50,21 @@ export function testSummary(id, r) {
     if (B) bits.push(`area ${fmt(B.area)} mm²`);
     if (C?.pelvisDrop != null) bits.push(`bacino ${fmt(C.pelvisDrop, 1)}°`);
     if (C) bits.push(`${C.touchdowns} ${C.touchdowns === 1 ? 'appoggio' : 'appoggi'} del piede`);
+  } else if (k === 'squat2') {
+    if (C) bits.push(`ginocchia S ${fmt(C.valgusL)}° · D ${fmt(C.valgusR)}°`, `${C.reps} ripetizioni`);
+    if (C?.armDropL != null) bits.push(`braccia giù S ${fmt(C.armDropL)}° · D ${fmt(C.armDropR)}°`);
+    if (B?.loads) bits.push(`carico S ${fmt(B.loads.left)}%`);
   } else if (k === 'squat1') {
     if (C?.valgus != null) bits.push(`ginocchio ${kneeWord(C.valgus)}`);
     if (C) bits.push(`${C.reps} ripetizioni`);
     if (B) bits.push(`oscillazione ${fmt(B.rangeX)} mm`);
   }
-  return `<span>✓ ${esc(bits.join(' · ') || 'registrata')}</span>`;
+  return `<span>${esc(bits.join(' · ') || 'registrata')}</span>`;
 }
 
 /* ---------- valori di riferimento ---------- */
 // Soglie indicative per segnalare un valore da guardare meglio. Non sono diagnosi.
-const LIM = { head: 3, shoulders: 2, pelvis: 2, trunk: 2, plumbCm: 2, knee: 8, loadAsym: 5, rearMin: 40, rearMax: 65, romberg: 2, armMin: 160, armAsym: 10, armLean: 5, shrug: 8, slArea: 1.5, slDrop: 5, slLean: 5, sqValgus: 10, sqDrop: 5, sqLean: 7, asym: 1.5 };
+const LIM = { head: 3, shoulders: 2, pelvis: 2, trunk: 2, plumbCm: 2, knee: 8, loadAsym: 5, rearMin: 40, rearMax: 65, romberg: 2, armMin: 160, armAsym: 10, armLean: 5, shrug: 8, slArea: 1.5, sq2Valgus: 8, sq2KneeAsym: 6, sq2Shift: 12, sq2Lean: 4, sq2Pelvis: 3, sq2Load: 7, ohsArm: 15, slDrop: 5, slLean: 5, sqValgus: 10, sqDrop: 5, sqLean: 7, asym: 1.5 };
 export function findings(d) {
   const t = d.tests, out = [];
   const add = (level, text) => out.push({ level, text });
@@ -88,6 +94,17 @@ export function findings(d) {
     if (v.shrug != null && v.shrug > LIM.shrug) add('info', `Alzando il braccio ${s === 'L' ? 'sinistro' : 'destro'} la spalla sale (${fmt(v.shrug)}% della larghezza delle spalle).`);
   }
   // un piede
+  // squat a due gambe
+  for (const [id, n] of [['sq2', 'Squat'], ['ohs', 'Overhead squat']]) {
+    const C = t[id]?.cam, Bd = t[id]?.board; if (!C && !Bd) continue;
+    for (const [s, w] of [['L', 'sinistro'], ['R', 'destro']]) { const v = C?.[`valgus${s}`]; if (v != null && v > LIM.sq2Valgus) add('warn', `${n}: il ginocchio ${w} va verso l’interno di ${fmt(v)}°.`); }
+    if (C?.valgusL != null && C?.valgusR != null && abs(C.valgusL - C.valgusR) > LIM.sq2KneeAsym) add('info', `${n}: ginocchia asimmetriche, più verso l’interno a ${C.valgusL > C.valgusR ? 'sinistra' : 'destra'}.`);
+    if (C?.hipShift != null && abs(C.hipShift) > LIM.sq2Shift) add('warn', `${n}: scendendo il bacino si sposta verso ${side(C.hipShift, 'sinistra', 'destra')} (${fmt(abs(C.hipShift))}% della larghezza delle spalle).`);
+    if (C?.trunk != null && abs(C.trunk) > LIM.sq2Lean) add('info', `${n}: il busto si inclina ${leanWord(C.trunk)} in basso.`);
+    if (C?.pelvis != null && abs(C.pelvis) > LIM.sq2Pelvis) add('info', `${n}: in basso il bacino è ${tiltWord(C.pelvis)}.`);
+    if (Bd?.loads && abs(Bd.loads.left - 50) > LIM.sq2Load) add('warn', `${n}: carico ${fmt(Bd.loads.left)}% a sinistra e ${fmt(Bd.loads.right)}% a destra durante il movimento.`);
+    if (id === 'ohs') for (const [s, w] of [['L', 'sinistro'], ['R', 'destro']]) { const v = C?.[`armDrop${s}`]; if (v != null && v > LIM.ohsArm) add('warn', `Overhead squat: il braccio ${w} scende di ${fmt(v)}° in basso (mobilità di spalle o dorsale).`); }
+  }
   const sL = t.slL, sR = t.slR;
   if (sL?.board && sR?.board) { const q = Math.max(sL.board.area, sR.board.area) / Math.min(sL.board.area, sR.board.area); if (q > LIM.slArea) add('warn', `Su un piede l’equilibrio è meno stabile a ${sL.board.area > sR.board.area ? 'sinistra' : 'destra'}: area ${fmt(q, 1)} volte quella dell’altro lato.`); }
   for (const [id, n] of [['slL', 'sinistro'], ['slR', 'destro']]) {
@@ -220,6 +237,25 @@ export async function renderReport(root, id, cmpId = null) {
     }
     for (const id of ['abd', 'armL', 'armR']) { const sh = t[id]?.board?.shift; if (sh) rows.push(row(`Carico durante: ${T[id].name.toLowerCase()}`, `${fmt(abs(sh.ml))} mm ${abs(sh.ml) < 1 ? '' : side(sh.ml, 'a destra', 'a sinistra')} · ${fmt(abs(sh.ap))} mm ${side(sh.ap, 'in avanti', 'indietro')}`, pv((q) => (q[id]?.board?.shift ? `${fmt(abs(q[id].board.shift.ml))} mm` : '–')), false, 'spostamento massimo del centro di pressione')); }
     sec.push(`<section class="vc-sec"><h2>Arti superiori</h2><div class="vc-grid"><div class="vc-figs"><figure class="vc-figbox">${bars(b, '°', 190)}<figcaption>Elevazione laterale massima per lato (riferimento 180°).</figcaption></figure></div><div>${tableOf(rows, pd)}</div></div></section>`);
+  }
+  // squat
+  if (t.sq2 || t.ohs) {
+    const rows = [], b = [];
+    for (const [id, n] of [['sq2', 'Squat'], ['ohs', 'Overhead squat']]) {
+      const C = t[id]?.cam, Bd = t[id]?.board, g = (q) => q[id]?.cam; if (!C && !Bd) continue;
+      if (C) {
+        rows.push(row(`${n}: profondità`, `${fmt(C.depth)}% · ${C.reps} ripetizioni`, pv((q) => `${fmt(g(q)?.depth)}%`), false, 'discesa del bacino in % della lunghezza della gamba'));
+        rows.push(row(`${n}: ginocchia verso l’interno`, `S ${fmt(C.valgusL)}° · D ${fmt(C.valgusR)}°`, pv((q) => `S ${fmt(g(q)?.valgusL)}° · D ${fmt(g(q)?.valgusR)}°`), Math.max(C.valgusL ?? 0, C.valgusR ?? 0) > LIM.sq2Valgus, 'rispetto alla posizione in piedi, al punto più basso'));
+        if (C.hipShift != null) rows.push(row(`${n}: spostamento del bacino`, abs(C.hipShift) < 2 ? 'in asse' : `${fmt(abs(C.hipShift))}% verso ${side(C.hipShift, 'sinistra', 'destra')}`, pv((q) => (g(q)?.hipShift != null ? `${fmt(abs(g(q).hipShift))}%` : '–')), abs(C.hipShift) > LIM.sq2Shift, 'in % della larghezza delle spalle'));
+        if (C.trunk != null) rows.push(row(`${n}: busto in basso`, leanWord(C.trunk), pv((q) => leanWord(g(q)?.trunk ?? 0)), abs(C.trunk) > LIM.sq2Lean));
+        if (C.pelvis != null) rows.push(row(`${n}: bacino in basso`, tiltWord(C.pelvis), pv((q) => tiltWord(g(q)?.pelvis ?? 0)), abs(C.pelvis) > LIM.sq2Pelvis));
+        if (id === 'ohs' && C.armDropL != null) rows.push(row('Overhead squat: braccia che scendono', `S ${fmt(C.armDropL)}° · D ${fmt(C.armDropR)}°`, pv((q) => `S ${fmt(g(q)?.armDropL)}° · D ${fmt(g(q)?.armDropR)}°`), Math.max(C.armDropL, C.armDropR ?? 0) > LIM.ohsArm, 'da braccia in alto in piedi al punto più basso'));
+        b.push([`${n}: ginocchia verso l’interno`, C.valgusL, C.valgusR, LIM.sq2Valgus]);
+      }
+      if (Bd?.loads) rows.push(row(`${n}: carico sinistra / destra`, `${fmt(Bd.loads.left)}% / ${fmt(Bd.loads.right)}%`, pv((q) => (q[id]?.board?.loads ? `${fmt(q[id].board.loads.left)}% / ${fmt(q[id].board.loads.right)}%` : '–')), abs(Bd.loads.left - 50) > LIM.sq2Load, 'media durante il movimento'));
+      if (Bd?.shift) rows.push(row(`${n}: spostamento del carico`, `${fmt(abs(Bd.shift.ml))} mm ${abs(Bd.shift.ml) < 1 ? '' : side(Bd.shift.ml, 'a destra', 'a sinistra')} · ${fmt(abs(Bd.shift.ap))} mm ${side(Bd.shift.ap, 'in avanti', 'indietro')}`, pv((q) => (q[id]?.board?.shift ? `${fmt(abs(q[id].board.shift.ml))} mm` : '–')), false, 'massimo del centro di pressione'));
+    }
+    sec.push(`<section class="vc-sec"><h2>Squat e overhead squat</h2><div class="vc-grid"><div class="vc-figs">${b.length ? `<figure class="vc-figbox">${bars(b, '°', 25)}<figcaption>Ginocchia verso l’interno al punto più basso, per lato (linea: riferimento ${LIM.sq2Valgus}°).</figcaption></figure>` : ''}</div><div>${tableOf(rows, pd)}</div></div></section>`);
   }
   // un piede
   if (t.slL || t.slR || t.sqL || t.sqR) {

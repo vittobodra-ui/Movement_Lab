@@ -3,7 +3,7 @@ import { createPose } from './engine.js';
 import { BalanceBoard } from './valutazione-board.js';
 import { SimBoard } from './valutazione-sim.js';
 import { copOf, rotate, analyzeTrial, manualPlacement, median as med, BOARD_W, BOARD_D } from './valutazione-signal.js';
-import { toPoints, frameMeasures, analyzeStanding, analyzeArms, analyzeSingle, analyzeSquat1, copShift, synthPose } from './valutazione-posture.js';
+import { toPoints, frameMeasures, analyzeStanding, analyzeArms, analyzeSingle, analyzeSquat1, analyzeSquat2, copShift, synthPose } from './valutazione-posture.js';
 import { TESTS, renderReport, renderArchive, saveExam, testSummary, esc, fmt } from './valutazione-report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -150,23 +150,30 @@ function drawStage() {
 const pc = $('plate').getContext('2d');
 function drawPlate() {
   const W = $('plate').width, H = $('plate').height, s = Math.min((W - 40) / BOARD_W, (H - 40) / BOARD_D), cx = W / 2, cy = H / 2;
-  pc.fillStyle = '#081320'; pc.fillRect(0, 0, W, H);
-  pc.fillStyle = '#14273a'; pc.strokeStyle = '#2c4258'; pc.lineWidth = 2;
+  pc.clearRect(0, 0, W, H);
+  pc.fillStyle = 'rgba(127,140,155,0.16)'; pc.strokeStyle = 'rgba(127,140,155,0.6)'; pc.lineWidth = 2;
   pc.beginPath(); pc.roundRect(cx - (BOARD_W * s) / 2, cy - (BOARD_D * s) / 2, BOARD_W * s, BOARD_D * s, 24); pc.fill(); pc.stroke();
   const pl = placement();
-  for (const [x, col] of [[pl.xL, '#3987e5'], [pl.xR, '#f09468']]) {
+  for (const [x, col] of [[pl.xL, '#2a78d6'], [pl.xR, '#eb6834']]) {
     pc.strokeStyle = col; pc.lineWidth = 2; pc.beginPath(); pc.ellipse(cx + x * s, cy - ((pl.yHeel + pl.yFore) / 2) * s, 26 * s * 1.6, (pl.footLen * s) / 2, 0, 0, Math.PI * 2); pc.stroke();
   }
-  pc.fillStyle = '#8fa3bf'; pc.font = '600 15px Bahnschrift, Segoe UI, sans-serif'; pc.textAlign = 'center';
+  pc.fillStyle = '#7d8c9c'; pc.font = '600 22px Bahnschrift, Segoe UI, sans-serif'; pc.textAlign = 'center';
   pc.fillText('S', cx + pl.xL * s, cy + (BOARD_D * s) / 2 - 8); pc.fillText('D', cx + pl.xR * s, cy + (BOARD_D * s) / 2 - 8); pc.fillText('davanti', cx, cy - (BOARD_D * s) / 2 + 18);
   const k = lastSample && copOf(lastSample);
   if (k && k.total > 8) {
     trail.push({ x: k.x, y: k.y }); if (trail.length > 160) trail.shift();
-    pc.strokeStyle = 'rgba(255,196,77,0.5)'; pc.lineWidth = 2; pc.beginPath(); trail.forEach((p, i) => (i ? pc.lineTo(cx + p.x * s, cy - p.y * s) : pc.moveTo(cx + p.x * s, cy - p.y * s))); pc.stroke();
-    pc.fillStyle = '#ffc44d'; pc.beginPath(); pc.arc(cx + k.x * s, cy - k.y * s, 9, 0, Math.PI * 2); pc.fill();
+    pc.strokeStyle = 'rgba(214,150,0,0.55)'; pc.lineWidth = 3; pc.beginPath(); trail.forEach((p, i) => (i ? pc.lineTo(cx + p.x * s, cy - p.y * s) : pc.moveTo(cx + p.x * s, cy - p.y * s))); pc.stroke();
+    pc.fillStyle = '#d69600'; pc.beginPath(); pc.arc(cx + k.x * s, cy - k.y * s, 12, 0, Math.PI * 2); pc.fill();
     const left = Math.max(0, Math.min(100, ((pl.xR - k.x) / (pl.xR - pl.xL)) * 100));
-    $('weight').textContent = `${fmt(k.total, 1)} kg · S ${fmt(left)}% · D ${fmt(100 - left)}%`;
-  } else { trail = []; $('weight').textContent = board?.connected ? 'Nessuno sulla pedana' : '– kg'; }
+    const rear = Math.max(0, Math.min(100, ((pl.yFore - k.y) / (pl.yFore - pl.yHeel)) * 100));
+    liveBars(k.total, left, rear);
+  } else { trail = []; liveBars(null); }
+}
+function liveBars(kg, left = 50, rear = 50) {
+  const on = kg != null;
+  $('weight').textContent = on ? fmt(kg, 1) : '–';
+  for (const [id, v] of [['lPct', left], ['rPct', 100 - left], ['bPct', rear], ['fPct', 100 - rear]]) $(id).textContent = on ? `${fmt(v)}%` : '–';
+  for (const [id, v] of [['lBar', left], ['rBar', 100 - left], ['bBar', rear], ['fBar', 100 - rear]]) $(id).style.width = `${on ? v : 50}%`;
 }
 (function loop() {
   requestAnimationFrame(loop);
@@ -178,12 +185,12 @@ function drawPlate() {
 /* ---------- elenco delle prove ---------- */
 function renderTests() {
   const groups = [...new Set(TESTS.map((t) => t.group))];
-  $('testList').innerHTML = groups.map((g) => `<fieldset class="vc-group"><legend>${esc(g)}</legend>${TESTS.filter((t) => t.group === g).map((t) => {
+  $('testList').innerHTML = groups.map((g) => `<h3 class="vc-group">${esc(g)}</h3><ul class="tests">${TESTS.filter((t) => t.group === g).map((t) => {
     const r = exam.tests[t.id];
-    return `<div class="vc-test${r ? ' done' : ''}"><label class="check"><input type="checkbox" data-pick="${t.id}" ${ls.get(`vc_pick_${t.id}`, '1') === '1' ? 'checked' : ''}> <b>${esc(t.name)}</b></label>
-      <span class="vc-sum">${r ? testSummary(t.id, r) : `<small>${esc(t.hint)}</small>`}</span>
-      <button type="button" class="quiet" data-run="${t.id}">${r ? 'Ripeti' : 'Solo questa'}</button></div>`;
-  }).join('')}</fieldset>`).join('');
+    return `<li class="vc-test${r ? ' done' : ''}"><label class="check"><input type="checkbox" data-pick="${t.id}" ${ls.get(`vc_pick_${t.id}`, '1') === '1' ? 'checked' : ''}> <b>${esc(t.name)}</b></label>
+      <button type="button" data-run="${t.id}">${r ? 'Ripeti' : 'Avvia'}</button>
+      <span class="vc-sum">${r ? testSummary(t.id, r) : esc(t.hint)}</span></li>`;
+  }).join('')}</ul>`).join('');
   $('testList').querySelectorAll('[data-pick]').forEach((b) => { b.onchange = () => ls.set(`vc_pick_${b.dataset.pick}`, b.checked ? '1' : '0'); });
   $('testList').querySelectorAll('[data-run]').forEach((b) => { b.onclick = () => runPath([b.dataset.run]); });
   refresh();
@@ -212,6 +219,8 @@ function simScript(id) {
     case 'armR': return () => { const a = 10 + 148 * sin2(T(), 5); return { ...sway(1), arm: { R: a }, lean: 4 * sin2(T(), 5), shrug: { R: 0.015 * sin2(T(), 5) } }; };
     case 'slL': return () => ({ stance: 'L', pelvisDrop: 2 + Math.sin(T() * 2) * 0.8, lean: 1.5 + Math.sin(T() * 1.7) * 0.6, dx: Math.sin(T() * 1.1) * 0.004 });
     case 'slR': return () => { const touch = T() > 11 && T() < 11.8; return { stance: touch ? null : 'R', pelvisDrop: 5.5 + Math.sin(T() * 2.3), lean: -3 + Math.sin(T() * 1.9), dx: Math.sin(T() * 1.4) * 0.006 }; };
+    case 'sq2': return () => { const q = sin2(T(), 5); return { squat: q * 0.85, valg: { L: 4 * q, R: 20 * q }, lean: 3 * q, shift: 0.25 * q, arm: { L: 10, R: 10 } }; };
+    case 'ohs': return () => { const q = sin2(T(), 5); return { squat: q * 0.8, valg: { L: 5 * q, R: 20 * q }, lean: 4 * q, shift: 0.3 * q, arm: { L: 172 - 8 * q, R: 165 - 32 * q } }; };
     case 'sqL': return () => { const q = sin2(T(), 5); return { stance: 'L', squat: q * 0.9, valgus: 6 * q, pelvisDrop: 2 * q, lean: 2 * q }; };
     case 'sqR': return () => { const q = sin2(T(), 5); return { stance: 'R', squat: q * 0.75, valgus: 13 * q, pelvisDrop: 6 * q, lean: -5 * q }; };
     default: return () => ({});
@@ -221,7 +230,7 @@ function simBoardFor(id) {
   if (!board?.simulated) return;
   const K = TESTS.find((t) => t.id === id);
   board.scale = K.simScale ?? 1;
-  board.phase = K.stance === 'L' ? 'liftR' : K.stance === 'R' ? 'liftL' : K.arms ? 'follow' : 'stand';
+  board.phase = K.stance === 'L' ? 'liftR' : K.stance === 'R' ? 'liftL' : K.arms || K.kind === 'squat2' ? 'follow' : 'stand';
 }
 async function startSim() {
   if (running) return;
@@ -251,6 +260,7 @@ async function runTest(K) {
     await frame();
     const L = useCam ? detect() : null;
     if (L) { const m = frameMeasures(toPoints(L, aspect)); if (m) { m.t = performance.now() - t0; frames.push(m); if (K.id === 'eo' && frames.length % 3 === 0) lmKeep.push(L); } }
+    if (simulated && board?.simulated && K.kind === 'squat2') { const p = simPose(); board.follow = { x: -(p.shift ?? 0) * 60, y: -(p.squat ?? 0) * 12 }; }
     if (simulated && board?.simulated && K.arms) { const p = simPose(), a = Math.max(p.arm?.L ?? 0, p.arm?.R ?? 0) / 170; board.follow = { x: (p.arm?.R && !p.arm?.L ? 1 : p.arm?.L && !p.arm?.R ? -1 : 0.3) * 9 * a + 6, y: 20 * a - 5 }; }
     const left = Math.ceil((dur - (performance.now() - t0)) / 1000);
     overlay(String(left), K.name); $('ov').classList.add('clear');
@@ -269,6 +279,7 @@ async function runTest(K) {
     res.cam = K.kind === 'static' ? analyzeStanding(frames, { heightCm: h })
       : K.kind === 'arms' ? analyzeArms(frames, K.arms, base)
       : K.kind === 'single' ? analyzeSingle(frames, K.stance, base)
+      : K.kind === 'squat2' ? analyzeSquat2(frames, base, !!K.overhead)
       : analyzeSquat1(frames, K.stance, base);
     if (K.id === 'eo' && lmKeep.length) { res.pose = averagePose(lmKeep); res.aspect = aspect; }
   }
@@ -326,6 +337,8 @@ $('simBtn').onclick = () => startSim();
 $('runBtn').onclick = () => runPath();
 $('stopBtn').onclick = () => { stopFlag = true; say(''); hideOverlay(); };
 $('saveBtn').onclick = () => save();
+$('fullBtn').onclick = () => { const a = $('vcCenter'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else a.requestFullscreen?.().catch(() => {}); };
+document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; $('fullBtn').textContent = on ? 'Esci da schermo intero' : 'Schermo intero'; $('fullBtn').setAttribute('aria-pressed', String(on)); });
 for (const id of ['stance', 'foot']) $(id).addEventListener('change', () => ls.set(`vc_${id}`, $(id).value));
 $('stance').value = ls.get('vc_stance', '20'); $('foot').value = ls.get('vc_foot', '26');
 
